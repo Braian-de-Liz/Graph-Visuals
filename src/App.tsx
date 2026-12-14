@@ -21,6 +21,8 @@ import { restoreLastProject } from "./state/project";
 import { KeyboardShortcuts } from "./components/KeyboardShortcuts";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { installCloseGuard } from "./state/lifecycle";
+import { settingsStore } from "./state/settings";
+import { CentralWorkspace } from "./components/central/CentralWorkspace";
 
 const RAIL = 68;
 /** Largura mínima reservada à região central (grafo e painel inferior). */
@@ -42,6 +44,7 @@ export default function App() {
   const rightBottomId = sessionsStore.use((s) => s.rightBottomId);
   const leftTopId = sessionsStore.use((s) => s.leftTopId);
   const leftBottomId = sessionsStore.use((s) => s.leftBottomId);
+  const mode = settingsStore.use((s) => s.interfaceMode);
   const centerRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef(0);
   const [winWidth, setWinWidth] = useState(window.innerWidth);
@@ -85,6 +88,13 @@ export default function App() {
     >
       <div className="ambient-bg" />
       <TopNavigation />
+      {mode === "central" ? (
+        <div className="workspace">
+          <CentralWorkspace />
+          <FloatingCodeEditor />
+          <EditorPill />
+        </div>
+      ) : (
       <div className="workspace">
         <div className="side side-left" style={{ width: leftW }}>
           <AgentSidebar />
@@ -130,6 +140,7 @@ export default function App() {
         <FloatingCodeEditor />
         <EditorPill />
       </div>
+      )}
       <QuickSpatialFind />
       <ApplicationSettings />
       <KeyboardShortcuts />

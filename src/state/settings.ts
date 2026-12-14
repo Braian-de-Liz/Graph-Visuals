@@ -1,7 +1,16 @@
 // Preferências da aplicação, persistidas no localStorage.
 import { createStore, loadJson, saveJson } from "../lib/store";
 
+/**
+ * Interface da IDE:
+ * - "classic": bancada original; agentes isolados, sem nenhuma interferência.
+ * - "central": agente central + Tool Execution System (registro de
+ *   ferramentas, execuções, orquestração e gateway MCP para o agente).
+ */
+export type InterfaceMode = "classic" | "central";
+
 export interface Settings {
+  interfaceMode: InterfaceMode;
   /** Diretórios ignorados pelo watcher e pelo índice de pesquisa. */
   excludes: string[];
   showHidden: boolean;
@@ -34,6 +43,7 @@ const KEY = "gv.settings";
 export const DEFAULT_EXCLUDES = [".git", "node_modules", "target", "dist", "build", "out", ".next", "graphify-out"];
 
 export const settingsStore = createStore<Settings>({
+  interfaceMode: "classic",
   excludes: DEFAULT_EXCLUDES,
   showHidden: false,
   autoGraph: true,

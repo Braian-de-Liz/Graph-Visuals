@@ -39,6 +39,7 @@ export function TopNavigation() {
   const root = projectStore.use((s) => s.root);
   const nodes = graphStore.use((s) => s.graph?.nodes.length ?? 0);
   const left = uiStore.use((s) => s.left);
+  const mode = settingsStore.use((s) => s.interfaceMode);
   const rightOpen = uiStore.use((s) => s.rightOpen && !s.rightHidden);
   const win = getCurrentWindow();
   const [maximized, setMaximized] = useState(false);
@@ -89,6 +90,28 @@ export function TopNavigation() {
       </div>
 
       <div className="topnav-actions" data-tauri-drag-region>
+        <div className="mode-switch" role="tablist" aria-label="Interface">
+          <button
+            role="tab"
+            aria-selected={mode === "classic"}
+            className={mode === "classic" ? "on" : ""}
+            title="Bancada: grafo 3D e agentes isolados, sem interferência"
+            onClick={() => settingsStore.set({ interfaceMode: "classic" })}
+          >
+            Bancada
+          </button>
+          <button
+            role="tab"
+            aria-selected={mode === "central"}
+            className={mode === "central" ? "on" : ""}
+            title="Agente central: ferramentas externas, execuções orquestradas e gateway MCP"
+            onClick={() => settingsStore.set({ interfaceMode: "central" })}
+          >
+            Agente central
+          </button>
+        </div>
+        {mode === "classic" && (
+          <>
         <button
           className={`icon-btn ${left !== "hidden" ? "on" : ""}`}
           title="Agentes (Ctrl+B)"
@@ -103,6 +126,8 @@ export function TopNavigation() {
         >
           <Icon name="panelRight" />
         </button>
+          </>
+        )}
         <NoticesButton />
         <button className="icon-btn" title="Configurações (Ctrl+,)" onClick={() => uiStore.set({ settingsOpen: true })}>
           <Icon name="settings" />

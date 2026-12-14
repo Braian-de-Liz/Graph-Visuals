@@ -3,8 +3,17 @@
 //! Responsável apenas por infraestrutura: projeto ativo, arquivos, watcher,
 //! execução do Graphify e sessões PTY dos agentes. Não contém análise de código
 //! nem renderização.
+//!
+//! O modo "Agente central" acrescenta o Tool Execution System (`tools`,
+//! `execution`, `events`, `orchestration`, `gateway`), independente das
+//! sessões PTY da bancada clássica.
 
 mod agents;
+mod events;
+mod execution;
+mod gateway;
+mod orchestration;
+mod tools;
 mod formatter;
 mod fs_edit;
 mod fs_ops;
@@ -14,6 +23,13 @@ mod project;
 mod pty;
 mod watcher;
 
+use tauri::Manager;
+
+/// Ponte MCP (`graph-visuals mcp-bridge …`), chamada pelo `main` antes da janela.
+pub fn run_bridge(args: &[String]) -> i32 {
+    gateway::run_bridge(args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -22,6 +38,15 @@ pub fn run() {
         .manage(pty::PtyManager::default())
         .manage(watcher::WatcherState::default())
         .manage(graph::GraphState::default())
+        .manage(execution::Core::default())
+        .manage(gateway::GatewayState::default())
+        .setup(|app| {
+            let core = app.state::<execution::Core>().inner().clone();
+            core.init(app.handle());
+            // Primeira leitura do catálogo fora da thread da janela.
+            std::thread::spawn(move || core.refresh_registry());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             project::project_open,
             project::project_current,
@@ -52,6 +77,25 @@ pub fn run() {
             pty::pty_write,
             pty::pty_resize,
             pty::pty_kill,
+            execution::tools_list,
+            execution::tools_refresh,
+            execution::tools_register,
+            execution::tools_unregister,
+            execution::tools_execute,
+            execution::tools_cancel,
+            execution::tools_history,
+            execution::tools_clear_history,
+            execution::tools_permissions,
+            execution::tools_set_rule,
+            execution::tools_set_agent_access,
+            execution::tools_permission_respond,
+            orchestration::plans_start,
+            orchestration::plans_list,
+            orchestration::plans_cancel,
+            gateway::gateway_status,
+            gateway::gateway_start,
+            gateway::gateway_stop,
+            gateway::gateway_launch_spec,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

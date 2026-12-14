@@ -196,7 +196,17 @@ function patchSession(id: string, patch: Partial<SessionMeta>) {
   sessionsStore.set((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
 }
 
-export function startSession(agent: AgentInfo, cwd: string | null): string {
+/**
+ * Opções usadas só pelo modo Agente central, por escolha explícita do usuário:
+ * `args` liga o servidor MCP da IDE ao agente central. A bancada clássica
+ * nunca as passa, então o CLI continua iniciado sem nenhum argumento.
+ */
+export interface StartOptions {
+  args?: string[];
+  title?: string;
+}
+
+export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOptions = {}): string {
   const id = `s${++seq.n}`;
   const project = cwd ? baseName(cwd) : "Sem projeto";
   const ordinal =
@@ -205,7 +215,7 @@ export function startSession(agent: AgentInfo, cwd: string | null): string {
     id,
     agentId: agent.id,
     agentName: agent.name,
-    title: `${project} — Sessão ${ordinal}`,
+    title: opts.title ?? `${project} — Sessão ${ordinal}`,
     cwd,
     state: "starting",
     exitCode: null,
@@ -270,6 +280,7 @@ export function startSession(agent: AgentInfo, cwd: string | null): string {
 
   ptySpawn({
     program: agent.command,
+    args: opts.args,
     cwd,
     cols: term.cols,
     rows: term.rows,

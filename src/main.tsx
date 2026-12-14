@@ -2,6 +2,7 @@ import ReactDOM from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/central.css";
 import App from "./App";
 
 // Sem React.StrictMode: em desenvolvimento ele monta efeitos duas vezes,
