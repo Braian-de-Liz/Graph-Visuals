@@ -20,7 +20,7 @@ import { DOCK_LABEL, DockPicker, SideDock } from "./RightDock";
 import { beginSessionDrag } from "../state/dnd";
 import { uiStore } from "../state/ui";
 import { AddAgentForm } from "./AddAgentForm";
-import { AgentProfileList } from "./AgentProfiles";
+import { AgentProfileList, launchProfile } from "./AgentProfiles";
 import type { AgentInfo } from "../lib/ipc";
 
 /** Lateral esquerda: descobrir, iniciar e alternar sessões dos CLIs originais. */
@@ -177,7 +177,7 @@ function AgentPanel() {
       <AgentProfileList
         agent={agent}
         root={root}
-        onLaunch={(p) => launchSession(agent, root, launchDock, { args: p.args, profile: p.name })}
+        onLaunch={(p) => launchProfile(agent, root, launchDock, p)}
       />
 
       <div className="section-label">
@@ -210,7 +210,8 @@ function AgentPanel() {
       </div>
       <p className="isolation-note">
         “Nova sessão” usa o executável original, sem argumentos ou variáveis extras. Um agente do ambiente recebe só a
-        flag oficial de seleção mostrada na lista. A IDE só repassa o que você digita.
+        flag oficial de seleção mostrada na lista; os que só existem como subagentes abrem sem argumentos, com o pedido
+        pronto para você enviar. A IDE só repassa o que você digita.
       </p>
     </div>
   );

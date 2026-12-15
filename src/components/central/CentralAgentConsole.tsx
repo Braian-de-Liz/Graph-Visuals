@@ -4,7 +4,7 @@ import { SessionInput, StateChip, StopButton, TerminalHost } from "../AgentSessi
 import { closeSession, sessionsStore } from "../../state/sessions";
 import { projectStore } from "../../state/project";
 import { forgetCentralAgent, launchCentralAgent, toggleGateway, toolsStore } from "../../state/tools";
-import { commandLine, useAgentProfiles } from "../AgentProfiles";
+import { commandLine, delegateDraft, useAgentProfiles } from "../AgentProfiles";
 
 /**
  * Agente central: um CLI de agente conectado ao gateway MCP da IDE, que
@@ -97,7 +97,8 @@ export function CentralAgentConsole() {
                     <option value="">Agente padrão</option>
                     {profiles.map((p) => (
                       <option key={`${p.scope}:${p.name}`} value={p.name} title={p.description ?? ""}>
-                        {p.name} ({p.scope === "project" ? "projeto" : "usuário"})
+                        {p.name} ({p.scope === "project" ? "projeto" : "usuário"}
+                        {p.direct ? "" : " · subagente"})
                       </option>
                     ))}
                   </select>
@@ -113,7 +114,15 @@ export function CentralAgentConsole() {
               {chosen && profile && (
                 <p className="muted small" title={profile.file}>
                   {profile.description ? `${profile.description} · ` : ""}
-                  <code>{commandLine(chosen, profile)}</code> + configuração MCP
+                  {profile.direct ? (
+                    <>
+                      <code>{commandLine(chosen, profile)}</code> + configuração MCP
+                    </>
+                  ) : (
+                    <>
+                      Só existe como subagente: o pedido <code>{delegateDraft(profile)}…</code> fica pronto no campo de entrada.
+                    </>
+                  )}
                 </p>
               )}
               </>

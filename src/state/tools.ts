@@ -315,11 +315,14 @@ export async function launchCentralAgent(agent: AgentInfo, profile?: AgentProfil
     const key = `c${Date.now().toString(36)}`;
     const label = profile ? `${agent.name} · ${profile.name} (central)` : `${agent.name} (central)`;
     const spec = await gatewayLaunchSpec(agent.id, label, key);
-    // Agente personalizado escolhido pelo usuário: a flag do CLI vem antes da configuração MCP.
-    const launch = profile ? { ...spec, args: [...profile.args, ...spec.args] } : spec;
+    // Agente personalizado escolhido pelo usuário: a flag do CLI vem antes da
+    // configuração MCP. Se ele só existir como subagente, não há flag: o
+    // pedido de delegação fica pronto no campo de entrada.
+    const launch = profile?.direct ? { ...spec, args: [...profile.args, ...spec.args] } : spec;
     const sessionId = startSession(agent, root, {
       args: launch.args,
       profile: profile?.name,
+      draft: profile && !profile.direct ? `Use o subagente ${profile.name} para: ` : undefined,
       title: profile ? `${agent.name} · ${profile.name} — Agente central` : `${agent.name} — Agente central`,
     });
     toolsStore.set({ central: { sessionId, key, agentId: agent.id, launch } });

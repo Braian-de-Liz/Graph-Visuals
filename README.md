@@ -53,7 +53,18 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 
 **Agentes e terminais**
 - Detecta no PATH: Claude Code, GitHub Copilot, Codex, OpenCode, Kiro CLI, PowerShell e Prompt de Comando. Também é possível adicionar qualquer CLI pelo caminho do executável.
-- **Agentes do ambiente:** os agentes personalizados que o CLI já encontra no projeto ou na sua pasta de usuário aparecem no painel do agente, prontos para iniciar direto. São eles os subagentes do Claude Code (`.claude/agents`), os agentes do OpenCode (`.opencode/agent`), do Copilot CLI (`.github/agents/*.agent.md`) e do Kiro CLI (`.kiro/agents/*.json`). A lista se atualiza quando esses arquivos mudam.
+- **Agentes do ambiente:** os agentes personalizados que o CLI já encontra no projeto ou na sua pasta de usuário aparecem no painel do agente, prontos para iniciar direto. A lista se atualiza quando esses arquivos mudam.
+
+  | CLI | Onde | Ao clicar |
+  | --- | --- | --- |
+  | Claude Code | `.claude/agents/`, `~/.claude/agents/` | `claude --agent <nome>` |
+  | OpenCode | `.opencode/agent/`, `~/.config/opencode/agent/` | `opencode --agent <nome>` |
+  | Copilot CLI | `.github/agents/*.agent.md`, `~/.copilot/agents/` | `copilot --agent=<nome>` |
+  | Kiro CLI | `.kiro/agents/*.json`, `~/.kiro/agents/` | `kiro-cli chat --agent <nome>` |
+  | Antigravity | `.agents/agents/` (até a raiz do repositório), `~/.gemini/config/agents/` | `agy --agent <nome>` |
+  | Codex | `.codex/agents/*.toml`, `~/.codex/agents/` | sessão normal + pedido pronto (veja abaixo) |
+
+  O Codex não tem flag para iniciar já como um agente: os agentes dele só rodam como subagentes, chamados pelo agente principal. O mesmo vale para agentes do Antigravity com `mainAgent: false`. Para esses, a sessão abre sem argumentos e o pedido "Use o subagente <nome> para: " fica pronto no campo de entrada e na área de transferência. Você completa e envia; nada é enviado sozinho.
 - Terminais reais (PTY + xterm.js) com copiar/colar no padrão do VS Code.
 - Cinco posições para as sessões: painel inferior e dois andares em cada lateral. Escolha onde o agente abre ao iniciá-lo, ou **arraste a janelinha** até outra posição. Mover uma sessão nunca reinicia o processo.
 

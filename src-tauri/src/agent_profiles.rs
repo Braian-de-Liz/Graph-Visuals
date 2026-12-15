@@ -1,11 +1,13 @@
-//! Agentes personalizados definidos no ambiente (subagentes do Claude Code,
-//! agentes do OpenCode, do Copilot CLI e do Kiro CLI).
+//! Agentes personalizados definidos no ambiente: subagentes do Claude Code e
+//! agentes do OpenCode, Copilot CLI, Kiro CLI, Antigravity CLI e Codex.
 //!
 //! Só lê os arquivos que os próprios CLIs usam para definir agentes, para
 //! listar nome e descrição. Nada é criado ou alterado. Iniciar um desses
 //! agentes é uma escolha explícita do usuário na interface: o CLI recebe
 //! apenas a flag oficial de seleção de agente (ex.: `claude --agent revisor`),
-//! mostrada antes de iniciar.
+//! mostrada antes de iniciar. Quando o CLI só aceita o agente como subagente
+//! (Codex, ou `mainAgent: false` no Antigravity), `direct` é falso e nenhum
+//! argumento é passado: o usuário pede a delegação na própria conversa.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -15,15 +17,18 @@ use serde::Serialize;
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentProfile {
-    /// Identificador passado ao CLI.
+    /// Identificador usado pelo CLI.
     pub name: String,
     pub description: Option<String>,
     /// "project" (definido no projeto aberto) ou "user" (na pasta do usuário).
     pub scope: &'static str,
     /// Arquivo de definição.
     pub file: String,
-    /// Argumentos exatos que iniciam o CLI com este agente.
+    /// Argumentos exatos que iniciam o CLI com este agente (vazio se `direct` for falso).
     pub args: Vec<String>,
+    /// O CLI pode ser iniciado já como este agente. Se falso, ele só roda
+    /// como subagente, chamado pelo agente principal durante a conversa.
+    pub direct: bool,
 }
 
 /// Limite por diretório, para não varrer pastas enormes por engano.
@@ -32,20 +37,35 @@ const MAX_DESC: usize = 300;
 
 #[derive(Clone, Copy)]
 enum Format {
-    /// Markdown com frontmatter; o id é o campo `name` (Claude Code).
+    /// Markdown com frontmatter; o id é o campo `name` (Claude Code, Antigravity).
     MarkdownName,
     /// Markdown; o id é o nome do arquivo sem `suffix` (OpenCode, Copilot).
     MarkdownStem(&'static str),
     /// JSON com `name` e `description` (Kiro CLI).
     Json,
+    /// TOML com `name` e `description` (Codex).
+    Toml,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Walk {
+    /// Só os arquivos do diretório.
+    Flat,
+    /// Subpastas até 3 níveis (Claude Code, OpenCode).
+    Recursive,
+    /// `<nome>.md` e `<nome>/agent.md`, um nível (Antigravity).
+    AgentDirs,
 }
 
 struct Source {
     dir: PathBuf,
     scope: &'static str,
     format: Format,
-    recursive: bool,
+    walk: Walk,
 }
+
+/// Como o CLI inicia um agente: argumentos, ou `None` se só aceita subagentes.
+type Launch = fn(&str) -> Option<Vec<String>>;
 
 fn home() -> Option<PathBuf> {
     std::env::var_os("HOME")
@@ -54,52 +74,84 @@ fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+fn env_dir(key: &str) -> Option<PathBuf> {
+    std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// O próprio diretório e os pais até a raiz do repositório (a pasta com
+/// `.git`), do mais próximo ao mais distante. Sem repositório, só o diretório.
+fn up_to_repo_root(dir: &Path) -> Vec<PathBuf> {
+    let mut chain = Vec::new();
+    let mut cur = Some(dir);
+    while let Some(d) = cur {
+        chain.push(d.to_path_buf());
+        if d.join(".git").exists() {
+            return chain;
+        }
+        cur = d.parent();
+    }
+    vec![dir.to_path_buf()]
+}
+
 /// Diretórios onde cada CLI procura agentes, na ordem de precedência
 /// (projeto antes do usuário; um nome repetido mantém o primeiro).
-fn sources(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> (Vec<Source>, fn(&str) -> Vec<String>) {
+fn sources(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> (Vec<Source>, Launch) {
     let mut out = Vec::new();
-    let mut add = |base: Option<PathBuf>, rel: &str, scope, format, recursive| {
+    let mut add = |base: Option<PathBuf>, rel: &str, scope, format, walk| {
         if let Some(b) = base {
-            out.push(Source { dir: b.join(rel), scope, format, recursive });
+            out.push(Source { dir: b.join(rel), scope, format, walk });
         }
     };
     let p = project.map(Path::to_path_buf);
     let h = home.map(Path::to_path_buf);
     match agent_id {
         "claude" => {
-            let user = std::env::var_os("CLAUDE_CONFIG_DIR")
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| h.clone().map(|h| h.join(".claude")));
-            add(p, ".claude/agents", "project", Format::MarkdownName, true);
-            add(user, "agents", "user", Format::MarkdownName, true);
-            (out, |n| vec!["--agent".into(), n.into()])
+            let user = env_dir("CLAUDE_CONFIG_DIR").or_else(|| h.clone().map(|h| h.join(".claude")));
+            add(p, ".claude/agents", "project", Format::MarkdownName, Walk::Recursive);
+            add(user, "agents", "user", Format::MarkdownName, Walk::Recursive);
+            (out, |n| Some(vec!["--agent".into(), n.into()]))
         }
         "opencode" => {
-            let user = std::env::var_os("XDG_CONFIG_HOME")
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
+            let user = env_dir("XDG_CONFIG_HOME")
                 .or_else(|| h.clone().map(|h| h.join(".config")))
                 .map(|c| c.join("opencode"));
             for rel in [".opencode/agent", ".opencode/agents"] {
-                add(p.clone(), rel, "project", Format::MarkdownStem(".md"), true);
+                add(p.clone(), rel, "project", Format::MarkdownStem(".md"), Walk::Recursive);
             }
             for rel in ["agent", "agents"] {
-                add(user.clone(), rel, "user", Format::MarkdownStem(".md"), true);
+                add(user.clone(), rel, "user", Format::MarkdownStem(".md"), Walk::Recursive);
             }
-            (out, |n| vec!["--agent".into(), n.into()])
+            (out, |n| Some(vec!["--agent".into(), n.into()]))
         }
         "copilot" => {
-            add(p, ".github/agents", "project", Format::MarkdownStem(".agent.md"), false);
-            add(h, ".copilot/agents", "user", Format::MarkdownStem(".agent.md"), false);
-            (out, |n| vec![format!("--agent={n}")])
+            add(p, ".github/agents", "project", Format::MarkdownStem(".agent.md"), Walk::Flat);
+            add(h, ".copilot/agents", "user", Format::MarkdownStem(".agent.md"), Walk::Flat);
+            (out, |n| Some(vec![format!("--agent={n}")]))
         }
         "kiro" => {
-            add(p, ".kiro/agents", "project", Format::Json, false);
-            add(h, ".kiro/agents", "user", Format::Json, false);
-            (out, |n| vec!["chat".into(), "--agent".into(), n.into()])
+            add(p, ".kiro/agents", "project", Format::Json, Walk::Flat);
+            add(h, ".kiro/agents", "user", Format::Json, Walk::Flat);
+            (out, |n| Some(vec!["chat".into(), "--agent".into(), n.into()]))
         }
-        _ => (out, |_| Vec::new()),
+        "antigravity" => {
+            // Workspace e pais até a raiz do repositório. `.agents/` é o nome
+            // atual; os outros o CLI ainda aceita por compatibilidade.
+            for dir in p.as_deref().map(up_to_repo_root).unwrap_or_default() {
+                for rel in [".agents/agents", ".agent/agents", "_agents/agents", "_agent/agents"] {
+                    add(Some(dir.clone()), rel, "project", Format::MarkdownName, Walk::AgentDirs);
+                }
+            }
+            add(h, ".gemini/config/agents", "user", Format::MarkdownName, Walk::AgentDirs);
+            (out, |n| Some(vec!["--agent".into(), n.into()]))
+        }
+        "codex" => {
+            let user = env_dir("CODEX_HOME").or_else(|| h.clone().map(|h| h.join(".codex")));
+            add(p, ".codex/agents", "project", Format::Toml, Walk::Flat);
+            add(user, "agents", "user", Format::Toml, Walk::Flat);
+            // O Codex não tem flag para iniciar como um agente: só subagentes.
+            (out, |_| None)
+        }
+        _ => (out, |_| None),
     }
 }
 
@@ -145,7 +197,7 @@ fn unquote(v: &str) -> String {
     let v = v.trim();
     for q in ['"', '\''] {
         if v.len() >= 2 && v.starts_with(q) && v.ends_with(q) {
-            return v[1..v.len() - 1].replace("\\n", " ").to_string();
+            return v[1..v.len() - 1].replace("\\n", " ");
         }
     }
     v.to_string()
@@ -153,6 +205,47 @@ fn unquote(v: &str) -> String {
 
 fn field<'a>(fm: &'a [(String, String)], key: &str) -> Option<&'a str> {
     fm.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).filter(|v| !v.is_empty())
+}
+
+/// Valor de uma chave de primeiro nível em TOML (string básica, literal ou
+/// multilinha). Para na primeira tabela (`[...]`).
+fn toml_field(text: &str, key: &str) -> Option<String> {
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            return None;
+        }
+        let Some((k, v)) = t.split_once('=') else { continue };
+        if k.trim().trim_matches('"') != key {
+            continue;
+        }
+        let v = v.trim();
+        for q in [r#"""""#, "'''"] {
+            if let Some(rest) = v.strip_prefix(q) {
+                if let Some(end) = rest.find(q) {
+                    return Some(rest[..end].to_string());
+                }
+                let mut acc = rest.to_string();
+                for l in lines.by_ref() {
+                    acc.push('\n');
+                    if let Some(end) = l.find(q) {
+                        acc.push_str(&l[..end]);
+                        return Some(acc);
+                    }
+                    acc.push_str(l);
+                }
+                return Some(acc);
+            }
+        }
+        for q in ['"', '\''] {
+            if let Some(rest) = v.strip_prefix(q) {
+                return rest.find(q).map(|end| rest[..end].replace("\\n", " "));
+            }
+        }
+        return None;
+    }
+    None
 }
 
 fn clip(s: &str) -> String {
@@ -169,7 +262,7 @@ fn valid_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 128 && !n.starts_with('-') && !n.chars().any(char::is_control)
 }
 
-fn collect_files(dir: &Path, recursive: bool, depth: usize, out: &mut Vec<PathBuf>) {
+fn collect_files(dir: &Path, walk: Walk, depth: usize, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
@@ -178,8 +271,10 @@ fn collect_files(dir: &Path, recursive: bool, depth: usize, out: &mut Vec<PathBu
             return;
         }
         if path.is_dir() {
-            if recursive && depth < 3 {
-                collect_files(&path, recursive, depth + 1, out);
+            match walk {
+                Walk::Recursive if depth < 3 => collect_files(&path, walk, depth + 1, out),
+                Walk::AgentDirs if path.join("agent.md").is_file() => out.push(path.join("agent.md")),
+                _ => {}
             }
         } else {
             out.push(path);
@@ -187,58 +282,70 @@ fn collect_files(dir: &Path, recursive: bool, depth: usize, out: &mut Vec<PathBu
     }
 }
 
-fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>)> {
+/// Nome, descrição e se pode ser o agente principal da sessão.
+fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>, bool)> {
     let file = path.file_name()?.to_string_lossy().into_owned();
-    let meta = std::fs::metadata(path).ok()?;
-    if meta.len() > 512 * 1024 {
+    let lower = file.to_ascii_lowercase();
+    if std::fs::metadata(path).ok()?.len() > 512 * 1024 {
         return None;
     }
     match format {
         Format::MarkdownName | Format::MarkdownStem(_) => {
-            if !file.to_ascii_lowercase().ends_with(".md") {
+            if !lower.ends_with(".md") {
                 return None;
             }
-            let text = std::fs::read_to_string(path).ok()?;
-            let fm = frontmatter(&text);
+            let fm = frontmatter(&std::fs::read_to_string(path).ok()?);
             let name = match format {
-                Format::MarkdownName => field(&fm, "name")?.to_string(),
                 Format::MarkdownStem(suffix) => {
-                    let lower = file.to_ascii_lowercase();
                     if !lower.ends_with(suffix) {
                         return None;
                     }
                     file[..file.len() - suffix.len()].to_string()
                 }
-                Format::Json => unreachable!(),
+                _ => field(&fm, "name")?.to_string(),
             };
-            Some((name, field(&fm, "description").map(clip)))
+            // Antigravity: `mainAgent: false` só permite uso como subagente.
+            let main = field(&fm, "mainAgent").is_none_or(|v| v.trim() != "false");
+            Some((name, field(&fm, "description").map(clip), main))
         }
         Format::Json => {
-            if !file.to_ascii_lowercase().ends_with(".json") {
+            if !lower.ends_with(".json") {
                 return None;
             }
             let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
             let stem = file[..file.len() - 5].to_string();
             let name = v.get("name").and_then(|n| n.as_str()).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or(stem);
-            Some((name, v.get("description").and_then(|d| d.as_str()).filter(|d| !d.is_empty()).map(clip)))
+            let desc = v.get("description").and_then(|d| d.as_str()).filter(|d| !d.is_empty()).map(clip);
+            Some((name, desc, true))
+        }
+        Format::Toml => {
+            if !lower.ends_with(".toml") {
+                return None;
+            }
+            let text = std::fs::read_to_string(path).ok()?;
+            let name = toml_field(&text, "name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty())?;
+            let desc = toml_field(&text, "description").map(|d| clip(&d)).filter(|d| !d.is_empty());
+            Some((name, desc, true))
         }
     }
 }
 
 fn discover(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> Vec<AgentProfile> {
-    let (srcs, args) = sources(agent_id, project, home);
+    let (srcs, launch) = sources(agent_id, project, home);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for src in srcs {
         let mut files = Vec::new();
-        collect_files(&src.dir, src.recursive, 0, &mut files);
+        collect_files(&src.dir, src.walk, 0, &mut files);
         for f in files {
-            let Some((name, description)) = read_profile(&f, src.format) else { continue };
+            let Some((name, description, main)) = read_profile(&f, src.format) else { continue };
             if !valid_name(&name) || !seen.insert(name.clone()) {
                 continue;
             }
+            let args = if main { launch(&name) } else { None };
             out.push(AgentProfile {
-                args: args(&name),
+                direct: args.is_some(),
+                args: args.unwrap_or_default(),
                 name,
                 description,
                 scope: src.scope,
@@ -285,7 +392,20 @@ mod tests {
     }
 
     #[test]
+    fn parses_toml() {
+        let t = "name = \"revisor\"\ndescription = \"\"\"\nRevisa\ncódigo\"\"\"\nmodel = 'gpt'\n[features]\nshell = false\n";
+        assert_eq!(toml_field(t, "name").as_deref(), Some("revisor"));
+        assert_eq!(toml_field(t, "description").as_deref(), Some("\nRevisa\ncódigo"));
+        assert_eq!(toml_field(t, "model").as_deref(), Some("gpt"));
+        assert_eq!(toml_field(t, "shell"), None);
+    }
+
+    #[test]
     fn claude_project_overrides_user() {
+        // Com CLAUDE_CONFIG_DIR definido, a pasta do usuário é outra.
+        if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
+            return;
+        }
         let root = tmp("claude");
         let (proj, home) = (root.join("proj"), root.join("home"));
         write(proj.join(".claude/agents/revisor.md"), "---\nname: revisor\ndescription: do projeto\n---\n");
@@ -294,15 +414,12 @@ mod tests {
         write(proj.join(".claude/agents/flag.md"), "---\nname: --dangerously\n---\n");
         write(home.join(".claude/agents/revisor.md"), "---\nname: revisor\ndescription: do usuário\n---\n");
         write(home.join(".claude/agents/docs.md"), "---\nname: docs\n---\n");
-        // Sem CLAUDE_CONFIG_DIR no ambiente de teste, a pasta do usuário é ~/.claude.
-        if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
-            return;
-        }
         let list = discover("claude", Some(&proj), Some(&home));
         let names: Vec<_> = list.iter().map(|p| (p.name.as_str(), p.scope)).collect();
         assert_eq!(names, vec![("revisor", "project"), ("testes", "project"), ("docs", "user")]);
         assert_eq!(list[0].description.as_deref(), Some("do projeto"));
         assert_eq!(list[0].args, vec!["--agent", "revisor"]);
+        assert!(list[0].direct);
     }
 
     #[test]
@@ -330,7 +447,56 @@ mod tests {
             assert_eq!(o[0].name, "plano");
         }
 
-        assert!(discover("codex", Some(&proj), Some(&home)).is_empty());
         assert!(discover("claude", None, None).is_empty());
+        assert!(discover("bash", Some(&proj), Some(&home)).is_empty());
+    }
+
+    #[test]
+    fn antigravity() {
+        let root = tmp("agy");
+        let (repo, home) = (root.join("repo"), root.join("home"));
+        let proj = repo.join("apps/web");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        write(proj.join(".agents/agents/perto.md"), "---\nname: perto\ndescription: do app\n---\n");
+        write(proj.join(".agents/agents/pesquisa/agent.md"), "---\nname: pesquisa\nmainAgent: false\n---\n");
+        write(proj.join(".agents/agents/fundo/mais/agent.md"), "---\nname: fundo\n---\n");
+        write(repo.join(".agents/agents/perto.md"), "---\nname: perto\ndescription: da raiz\n---\n");
+        write(repo.join(".agent/agents/legado.md"), "---\nname: legado\n---\n");
+        write(home.join(".gemini/config/agents/global.md"), "---\nname: global\n---\n");
+        let list = discover("antigravity", Some(&proj), Some(&home));
+        let names: Vec<_> = list.iter().map(|p| (p.name.as_str(), p.scope, p.direct)).collect();
+        assert_eq!(
+            names,
+            vec![("perto", "project", true), ("pesquisa", "project", false), ("legado", "project", true), ("global", "user", true)]
+        );
+        assert_eq!(list[0].description.as_deref(), Some("do app"));
+        assert_eq!(list[0].args, vec!["--agent", "perto"]);
+        assert!(list[1].args.is_empty());
+        // Fora de um repositório, só o próprio diretório é lido.
+        let solto = root.join("solto");
+        std::fs::create_dir_all(&solto).unwrap();
+        if !std::env::temp_dir().ancestors().any(|a| a.join(".git").exists()) {
+            assert_eq!(up_to_repo_root(&solto), vec![solto.clone()]);
+        }
+    }
+
+    #[test]
+    fn codex_subagents_only() {
+        if std::env::var_os("CODEX_HOME").is_some() {
+            return;
+        }
+        let root = tmp("codex");
+        let (proj, home) = (root.join("proj"), root.join("home"));
+        write(
+            proj.join(".codex/agents/revisor.toml"),
+            "name = \"revisor\"\ndescription = \"\"\"\nRevisa\ncódigo\"\"\"\ndeveloper_instructions = '''x'''\n",
+        );
+        write(proj.join(".codex/agents/sem-nome.toml"), "description = \"x\"\n[features]\nname = \"tabela\"\n");
+        write(home.join(".codex/agents/docs.toml"), "name = \"docs\"\n");
+        let list = discover("codex", Some(&proj), Some(&home));
+        let names: Vec<_> = list.iter().map(|p| (p.name.as_str(), p.scope)).collect();
+        assert_eq!(names, vec![("revisor", "project"), ("docs", "user")]);
+        assert_eq!(list[0].description.as_deref(), Some("Revisa código"));
+        assert!(list.iter().all(|p| !p.direct && p.args.is_empty()));
     }
 }

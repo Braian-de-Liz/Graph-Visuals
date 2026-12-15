@@ -3489,3 +3489,6 @@ button.status-pill.on {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.profile-scope.sub {
+  color: #d5b66a;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { Icon } from "./Icons";
-import { attachTerminal, closeSession, focusTerminal, renameSession, requestStop, sendLine, sessionsStore, setPrimary, startRenameSession, type SessionMeta } from "../state/sessions";
+import { attachTerminal, closeSession, focusTerminal, renameSession, requestStop, sendLine, sessionsStore, setPrimary, startRenameSession, takeDraft, type SessionMeta } from "../state/sessions";
 import type { MenuItem } from "./ContextMenu";
 
 /** Exibe o terminal vivo de uma sessão. O terminal é movido, nunca recriado. */
@@ -16,10 +16,25 @@ export function TerminalHost({ id }: { id: string }) {
 
 /**
  * Campo de entrada opcional. Envia exatamente o texto digitado, seguido de
- * Enter, somente quando o usuário confirma.
+ * Enter, somente quando o usuário confirma. Um rascunho sugerido (pedido de
+ * delegação a um subagente) aparece preenchido, mas nunca é enviado sozinho.
  */
 export function SessionInput({ session }: { session: SessionMeta }) {
   const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!session.draft) return;
+    const d = takeDraft(session.id);
+    if (!d) return;
+    setText(d);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el && !el.disabled) {
+        el.focus();
+        el.setSelectionRange(d.length, d.length);
+      }
+    });
+  }, [session.id, session.draft]);
   const alive = session.state === "running";
   const submit = () => {
     if (!text || !alive) return;
@@ -35,6 +50,7 @@ export function SessionInput({ session }: { session: SessionMeta }) {
       }}
     >
       <input
+        ref={inputRef}
         value={text}
         disabled={!alive}
         spellCheck={false}

@@ -47,6 +47,8 @@ export interface SessionMeta {
   title: string;
   /** Agente personalizado com que o CLI foi iniciado (ex.: subagente do Claude Code). */
   profile: string | null;
+  /** Texto sugerido para o campo de entrada; só é enviado se o usuário confirmar. */
+  draft: string | null;
   cwd: string | null;
   state: SessionState;
   exitCode: number | null;
@@ -209,6 +211,8 @@ export interface StartOptions {
   title?: string;
   /** Nome do agente personalizado, só para exibição (os argumentos já vêm em `args`). */
   profile?: string;
+  /** Pedido pré-preenchido no campo de entrada, nunca enviado sozinho. */
+  draft?: string;
 }
 
 export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOptions = {}): string {
@@ -223,6 +227,7 @@ export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOp
     agentName: agent.name,
     title: opts.title ?? (profile ? `${project} — ${profile} · Sessão ${ordinal}` : `${project} — Sessão ${ordinal}`),
     profile,
+    draft: opts.draft ?? null,
     cwd,
     state: "starting",
     exitCode: null,
@@ -318,6 +323,13 @@ export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOp
     });
 
   return id;
+}
+
+/** Entrega o rascunho sugerido uma única vez ao campo de entrada. */
+export function takeDraft(id: string): string {
+  const draft = sessionsStore.get().sessions.find((s) => s.id === id)?.draft ?? "";
+  if (draft) patchSession(id, { draft: null });
+  return draft;
 }
 
 /** Envia texto digitado pelo usuário no campo de entrada, seguido de Enter. */

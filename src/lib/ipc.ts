@@ -123,6 +123,12 @@ export interface AgentProfile {
   file: string;
   /** Argumentos exatos que iniciam o CLI com este agente (ex.: ["--agent", "revisor"]). */
   args: string[];
+  /**
+   * O CLI pode ser iniciado já como este agente. Se falso (Codex, ou
+   * `mainAgent: false` no Antigravity), ele só roda como subagente: a sessão
+   * abre normal e o usuário pede a delegação na conversa.
+   */
+  direct: boolean;
 }
 
 /** Agentes personalizados que o CLI `agentId` encontra no projeto e na pasta do usuário. */
