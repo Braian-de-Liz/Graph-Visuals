@@ -29,6 +29,7 @@ Na área central, **Execuções | Agentes no PC** alterna entre o grafo de execu
   - Codex: `~/.codex/sessions/AAAA/MM/DD/*.jsonl` (ou `$CODEX_HOME`).
 
   Arquivos de edição abrem no editor com um clique quando estão dentro do projeto. Copilot, OpenCode, Kiro e Antigravity aparecem, por enquanto, só como processos.
+- **No grafo de execuções:** as ações observadas também viram nós, com contorno tracejado, ao lado das chamadas MCP. O agente e a sessão ficam à esquerda; a ação no centro, marcada como falha quando o histórico registra erro; e o tipo de ação à direita (Terminal, Edição de arquivos, Leitura, Busca, Web, Subagentes, Plano). O filtro **Observadas** mostra só elas, e clicar num nó abre os detalhes no Inspetor (comando, arquivos, erro). Chamadas ao próprio gateway `graph-visuals` não se repetem, porque já aparecem como execuções. Ações observadas não podem ser reexecutadas nem canceladas pela IDE.
 - **Escopo:** "Este projeto", o padrão, mostra só o que roda dentro da pasta aberta; "Todos" mostra o computador inteiro.
 - **Mostrar ações:** desligado, nenhum histórico é lido e só os processos aparecem.
 

@@ -41,6 +41,8 @@ export interface ActivityEvent {
   title: string;
   detail: string | null;
   files: string[];
+  /** Id da chamada no histórico do CLI; numa falha, o da ação que falhou. */
+  call: string | null;
 }
 
 interface MonitorSnapshot {
@@ -129,7 +131,10 @@ async function poll() {
   }
 }
 
-/** Consulta enquanto o painel está aberto; devolve a função que para. */
+/**
+ * Consulta enquanto o modo Agente central está aberto (o painel Agentes no PC
+ * e o grafo de execuções usam os mesmos dados); devolve a função que para.
+ */
 export function startMonitor(): () => void {
   void poll();
   const id = window.setInterval(() => {

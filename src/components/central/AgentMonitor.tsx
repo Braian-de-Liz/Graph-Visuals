@@ -5,7 +5,6 @@ import { openInEditor } from "../../state/editor";
 import {
   monitorStore,
   setReadSessions,
-  startMonitor,
   type ActivityEvent,
   type ActivityKind,
   type AgentProcess,
@@ -65,7 +64,6 @@ export function AgentMonitor() {
   const error = monitorStore.use((s) => s.error);
   const [, tick] = useState(0);
 
-  useEffect(() => startMonitor(), []);
   // Atualiza os "há N min" mesmo sem eventos novos.
   useEffect(() => {
     const id = window.setInterval(() => tick((n) => n + 1), 15_000);

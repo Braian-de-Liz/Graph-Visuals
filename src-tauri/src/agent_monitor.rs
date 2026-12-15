@@ -79,6 +79,9 @@ pub struct ActivityEvent {
     pub title: String,
     pub detail: Option<String>,
     pub files: Vec<String>,
+    /// Id da chamada no histórico do CLI. Numa falha (`kind = error`), é o id
+    /// da ação que falhou: assim a interface marca aquela ação como falha.
+    pub call: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -554,7 +557,14 @@ impl<'a> Ctx<'a> {
             title: clip(&title, 240),
             detail: detail.map(|d| clip(&d, 1200)).filter(|d| !d.is_empty()),
             files,
+            call: None,
         });
+    }
+    /// Liga o último evento à chamada `id` do histórico.
+    fn tag_call(&mut self, id: Option<&str>) {
+        if let (Some(e), Some(id)) = (self.out.last_mut(), id) {
+            e.call = Some(id.to_string());
+        }
     }
     /// Caminho absoluto (relativos são resolvidos na pasta da sessão).
     fn abs(&self, p: &str) -> String {
@@ -637,6 +647,7 @@ fn parse_claude(v: &Value, ctx: &mut Ctx) {
                     ctx.calls.insert(id.to_string(), title.clone());
                 }
                 ctx.push(ts, kind, title, detail, files);
+                ctx.tag_call(s(item, "id"));
             }
             Some("tool_result") if item.get("is_error").and_then(|x| x.as_bool()) == Some(true) => {
                 let what = s(item, "tool_use_id").and_then(|id| ctx.calls.get(id).cloned()).unwrap_or_else(|| "ação".into());
@@ -646,6 +657,7 @@ fn parse_claude(v: &Value, ctx: &mut Ctx) {
                     _ => None,
                 };
                 ctx.push(ts, "error", format!("Falhou: {what}"), detail, vec![]);
+                ctx.tag_call(s(item, "tool_use_id"));
             }
             _ => {}
         }
@@ -742,10 +754,12 @@ fn parse_codex(v: &Value, ctx: &mut Ctx) {
                     ctx.calls.insert(id.to_string(), title.clone());
                 }
                 ctx.push(ts, kind, title, detail, files);
+                ctx.tag_call(s(p, "call_id"));
             }
             Some("local_shell_call") => {
                 let cmd = p.get("action").and_then(|a| a.get("command")).map(command_text).unwrap_or_default();
                 ctx.push(ts, "command", first_line_of(&cmd), Some(cmd), vec![]);
+                ctx.tag_call(s(p, "call_id"));
             }
             Some("custom_tool_call") => {
                 let name = s(p, "name").unwrap_or("ferramenta");
@@ -759,6 +773,7 @@ fn parse_codex(v: &Value, ctx: &mut Ctx) {
                     ctx.calls.insert(id.to_string(), title.clone());
                 }
                 ctx.push(ts, kind, title, detail, files);
+                ctx.tag_call(s(p, "call_id"));
             }
             Some("function_call_output") | Some("custom_tool_call_output") => {
                 // A saída vem como texto ou como JSON com metadata.exit_code.
@@ -772,6 +787,7 @@ fn parse_codex(v: &Value, ctx: &mut Ctx) {
                     let what = s(p, "call_id").and_then(|id| ctx.calls.get(id).cloned()).unwrap_or_else(|| "comando".into());
                     let text = parsed.as_ref().and_then(|j| s(j, "output").map(String::from)).unwrap_or(out);
                     ctx.push(ts, "error", format!("Falhou ({}): {what}", code.unwrap_or(1)), Some(text), vec![]);
+                    ctx.tag_call(s(p, "call_id"));
                 }
             }
             _ => {}
@@ -990,6 +1006,8 @@ mod tests {
         m.read_tails();
         let last = m.events.back().unwrap();
         assert_eq!((last.kind.as_str(), last.title.as_str()), ("error", "Falhou: Roda os testes"));
+        assert_eq!(last.call.as_deref(), Some("t1"));
+        assert_eq!(m.events[2].call.as_deref(), Some("t1"));
         assert_eq!(m.sessions.values().next().unwrap().title.as_deref(), Some("Testes quebrados"));
         assert_eq!(m.seq, 5);
     }
@@ -1025,6 +1043,7 @@ mod tests {
             ]
         );
         assert_eq!(m.events[3].files, vec!["/repo/src/lib.rs".to_string()]);
+        assert_eq!((m.events[1].call.as_deref(), m.events[2].call.as_deref()), (Some("c1"), Some("c1")));
         let sess = m.sessions.values().next().unwrap();
         assert_eq!(sess.id, "01234567-89ab-cdef-0123-456789abcdef");
         assert_eq!(sess.cwd.as_deref(), Some("/repo"));

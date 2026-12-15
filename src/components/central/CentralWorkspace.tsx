@@ -3,7 +3,7 @@ import { Splitter } from "../Splitter";
 import { ToolRegistryPanel } from "./ToolRegistryPanel";
 import { ExecutionGraph } from "./ExecutionGraph";
 import { AgentMonitor } from "./AgentMonitor";
-import { monitorStore } from "../../state/monitor";
+import { monitorStore, startMonitor } from "../../state/monitor";
 import { ExecutionInspector } from "./ExecutionInspector";
 import { ArtifactExplorer } from "./ArtifactExplorer";
 import { RunPanel } from "./RunPanel";
@@ -41,6 +41,8 @@ export function CentralWorkspace() {
     if (!agentsLoaded) void detectAgents();
   }, [agentsLoaded]);
   useEffect(() => saveJson(KEY, size), [size]);
+  // Processos e ações dos agentes: alimentam o painel Agentes no PC e o grafo.
+  useEffect(() => startMonitor(), []);
 
   return (
     <div className="central" style={{ gridTemplateColumns: `${size.left}px minmax(0, 1fr) ${size.right}px` }}>

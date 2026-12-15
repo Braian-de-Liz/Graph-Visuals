@@ -4,7 +4,10 @@ import { FINAL_STATES, type ExecutionRecord } from "../../lib/toolsIpc";
 import { cancelExecution, clearHistory, runOperation, selectExecution, toolsStore } from "../../state/tools";
 import { openInEditor } from "../../state/editor";
 import { revealInOs } from "../../lib/ipc";
-import { STATE_LABEL } from "./ExecutionGraph";
+import { AGENT_NAME, STATE_LABEL } from "./ExecutionGraph";
+import { monitorStore } from "../../state/monitor";
+import { projectStore } from "../../state/project";
+import { baseName, toRel } from "../../lib/paths";
 
 type OutTab = "stdout" | "stderr" | "json";
 
@@ -15,6 +18,7 @@ export function ExecutionInspector() {
   const plans = toolsStore.use((s) => s.plans);
   const exec = executions.find((e) => e.id === selectedId) ?? null;
 
+  if (selectedId?.startsWith("obs:")) return <ObservedInspector seq={Number(selectedId.slice(4))} />;
   if (!exec) return <HistoryList executions={executions} />;
   const plan = exec.planId ? plans.find((p) => p.id === exec.planId) : null;
   const active = !FINAL_STATES.includes(exec.state);
@@ -186,3 +190,111 @@ export const dotOf = (e: ExecutionRecord) =>
 const quote = (a: string) => (/[\s"'$`\\]/.test(a) || a === "" ? `"${a.replace(/(["\\$`])/g, "\\$1")}"` : a);
 const lines = (s: string) => s.split("\n").filter(Boolean).length;
 export const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+const OBS_KIND: Record<string, string> = {
+  command: "Comando",
+  edit: "Edição",
+  write: "Gravação",
+  read: "Leitura",
+  search: "Busca",
+  web: "Web",
+  task: "Subagente",
+  plan: "Plano",
+  tool: "Ferramenta",
+};
+
+/**
+ * Ação observada no histórico de um CLI de agente. Só leitura: não há como
+ * cancelar nem reexecutar, porque a ação não passou pela IDE.
+ */
+function ObservedInspector({ seq }: { seq: number }) {
+  const events = monitorStore.use((s) => s.events);
+  const sessions = monitorStore.use((s) => s.sessions);
+  const root = projectStore.use((s) => s.root);
+  const ev = events.find((e) => e.seq === seq);
+  const back = (
+    <button className="icon-btn" title="Voltar ao histórico" onClick={() => selectExecution(null)}>
+      <Icon name="chevronRight" style={{ transform: "rotate(180deg)" }} />
+    </button>
+  );
+  if (!ev) {
+    return (
+      <div className="cx-inspector">
+        <div className="cx-insp-head">
+          {back}
+          <span className="muted">Essa ação saiu da memória do monitor.</span>
+        </div>
+      </div>
+    );
+  }
+  const sess = sessions.find((s) => s.key === ev.session);
+  const fail = ev.call ? events.find((e) => e.kind === "error" && e.session === ev.session && e.call === ev.call) : undefined;
+  const state = fail ? "failed" : "succeeded";
+  return (
+    <div className="cx-inspector">
+      <div className="cx-insp-head">
+        {back}
+        <div className="cx-insp-title">
+          <strong>{ev.title}</strong>
+          <span className={`cx-state ${state}`}>{fail ? "falhou" : "observada"}</span>
+        </div>
+      </div>
+
+      <dl className="cx-meta">
+        <dt>Agente</dt>
+        <dd>{(AGENT_NAME[ev.agent] ?? ev.agent) + (sess?.title ? ` · ${sess.title}` : "")}</dd>
+        <dt>Tipo</dt>
+        <dd>{OBS_KIND[ev.kind] ?? ev.kind}</dd>
+        <dt>Quando</dt>
+        <dd>{new Date(ev.ts).toLocaleString("pt-BR")}</dd>
+        {sess?.cwd && (
+          <>
+            <dt>Pasta</dt>
+            <dd title={sess.cwd}>{baseName(sess.cwd)}</dd>
+          </>
+        )}
+        <dt>Origem</dt>
+        <dd className="muted" title={sess?.file}>
+          histórico do CLI (só leitura)
+        </dd>
+      </dl>
+
+      {ev.files.length > 0 && (
+        <>
+          <h4 className="cx-sub">Arquivos</h4>
+          <ul className="cx-artifacts">
+            {ev.files.map((f) => {
+              const rel = root ? toRel(root, f) : null;
+              return (
+                <li key={f}>
+                  {rel ? (
+                    <button className="cx-link" onClick={() => openInEditor(f)} title="Abrir no editor">
+                      {rel}
+                    </button>
+                  ) : (
+                    <span title={f}>{f}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {ev.detail && (
+        <>
+          <h4 className="cx-sub">{ev.kind === "command" ? "Comando" : "Detalhes"}</h4>
+          <pre className="cx-pre small">{ev.detail}</pre>
+        </>
+      )}
+      {fail?.detail && (
+        <>
+          <h4 className="cx-sub">Erro</h4>
+          <pre className="cx-error">{fail.detail}</pre>
+        </>
+      )}
+      <p className="muted cx-obs-note">
+        Ação feita pelo agente fora da IDE e lida do histórico que o CLI grava. A IDE não pode reexecutá-la nem cancelá-la.
+      </p>
+    </div>
+  );
+}

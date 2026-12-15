@@ -1236,3 +1236,36 @@
   border-top: 1px solid var(--line);
   font-size: 11px;
 }
+
+/* Ações observadas nos históricos dos CLIs: contorno tracejado, porque não
+   passaram pela IDE (não há como cancelar nem reexecutar). */
+.cx-node.exec.observed rect,
+.cx-node.actor.observed rect,
+.cx-node.tool.observed rect {
+  stroke-dasharray: 3 3;
+}
+.cx-node.actor.observed rect {
+  fill: rgba(213, 182, 106, 0.08);
+  stroke: rgba(213, 182, 106, 0.4);
+}
+.cx-node.exec.observed.selected rect {
+  stroke-dasharray: none;
+}
+.cx-obs-note {
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+pre.cx-error {
+  white-space: pre-wrap;
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--mono);
+}
+.cx-obs-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px dashed var(--text-3);
+}

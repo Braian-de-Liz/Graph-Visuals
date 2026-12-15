@@ -54,7 +54,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 **Agentes e terminais**
 - Detecta no PATH: Claude Code, GitHub Copilot, Codex, OpenCode, Kiro CLI, PowerShell e Prompt de Comando. Também é possível adicionar qualquer CLI pelo caminho do executável.
 - **Agentes do ambiente:** os agentes personalizados que o CLI já encontra no projeto ou na sua pasta de usuário aparecem no painel do agente, prontos para iniciar direto. A lista se atualiza quando esses arquivos mudam.
-- **Agentes no PC** (modo Agente central): lista todos os CLIs de agente rodando no computador, abertos pela IDE ou em qualquer terminal, com pasta, CPU e memória. Também mostra uma linha do tempo do que cada sessão do Claude Code e do Codex está fazendo (comandos, edições, leituras, planos e falhas). Tudo é só leitura dos processos e dos históricos que os próprios CLIs gravam; nada é enviado aos agentes.
+- **Agentes no PC** (modo Agente central): lista todos os CLIs de agente rodando no computador, abertos pela IDE ou em qualquer terminal, com pasta, CPU e memória. Também mostra uma linha do tempo do que cada sessão do Claude Code e do Codex está fazendo (comandos, edições, leituras, planos e falhas). Essas ações também aparecem como nós no grafo de execuções, ao lado das chamadas MCP. Tudo é só leitura dos processos e dos históricos que os próprios CLIs gravam; nada é enviado aos agentes.
 
   | CLI | Onde | Ao clicar |
   | --- | --- | --- |
