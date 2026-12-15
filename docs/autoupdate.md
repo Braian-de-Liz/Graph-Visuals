@@ -23,7 +23,7 @@ O instalador da atualização precisa ser assinado. A chave privada fica só com
 
    No Windows (PowerShell), use `-w $env:USERPROFILE\.tauri\graph-visuals.key`. Escolha uma senha e guarde a senha e o arquivo `.key` num lugar seguro. **Se a chave privada for perdida, quem já instalou não recebe mais atualizações** e terá que baixar o instalador de novo à mão.
 
-2. Copie o conteúdo de `graph-visuals.key.pub` para `plugins.updater.pubkey` em `src-tauri/tauri.conf.json`, no lugar de `COLE_AQUI_A_CHAVE_PUBLICA_DO_UPDATER`.
+2. Copie o conteúdo de `graph-visuals.key.pub` para `plugins.updater.pubkey` em `src-tauri/tauri.conf.json`. **Já feito:** a chave pública atual (id `C7CC48C3E690CE6A`) está no arquivo. Trocar essa chave faz as versões já instaladas recusarem as atualizações novas.
 
 3. No GitHub, em **Settings → Secrets and variables → Actions**, crie:
 

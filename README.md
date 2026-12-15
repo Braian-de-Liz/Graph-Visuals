@@ -12,7 +12,7 @@ Veja a estrutura do projeto como uma constelação, acompanhe em tempo real os a
 ![Rust](https://img.shields.io/badge/Rust-2024-000000?logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![three.js](https://img.shields.io/badge/three.js-WebGL-000000?logo=threedotjs&logoColor=white)
-![Status](https://img.shields.io/badge/status-alpha%20·%200.1.0-D5B66A)
+![Status](https://img.shields.io/badge/status-alpha%20·%200.2.0-D5B66A)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-858B94)
 
 <img src="docs/graph.png" alt="Grafo de um projeto com ~2.000 nós e 105 comunidades" width="860" />
@@ -113,8 +113,8 @@ Baixe na [última release](https://github.com/Braian-de-Liz/Graph-Visuals/releas
 
 | Arquivo | Tamanho | Para quem |
 |---|---|---|
-| `Graph.Visuals_0.1.0_x64-setup.exe` | 2,3 MB | A maioria das pessoas: instalador comum, não precisa de administrador |
-| `Graph.Visuals_0.1.0_x64_en-US.msi` | 3,1 MB | Instalação gerenciada (empresa, GPO, Intune) |
+| `Graph.Visuals_0.2.0_x64-setup.exe` | ~2,5 MB | A maioria das pessoas: instalador comum, não precisa de administrador |
+| `Graph.Visuals_0.2.0_x64_en-US.msi` | ~3,3 MB | Instalação gerenciada (empresa, GPO, Intune) |
 
 Antes de abrir, instale o [Graphify](https://pypi.org/project/graphifyy/) (`uv tool install graphifyy` ou `pipx install graphifyy`). Sem ele a IDE abre, mas o grafo fica vazio. Os agentes são opcionais e detectados no PATH.
 

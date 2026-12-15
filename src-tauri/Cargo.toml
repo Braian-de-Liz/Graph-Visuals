@@ -1,6 +1,6 @@
 [package]
 name = "graph-visuals"
-version = "0.1.0"
+version = "0.2.0"
 description = "IDE desktop leve que mostra o projeto como um grafo 3D e roda agentes de IA em terminais isolados"
 authors = ["Braian de Liz"]
 license = "MIT"
