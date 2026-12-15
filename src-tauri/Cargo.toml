@@ -29,6 +29,7 @@ which = "8.0.6"
 tauri-plugin-dialog = "2.8.4"
 dunce = "1.0.5"
 trash = "5"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

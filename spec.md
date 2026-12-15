@@ -29,6 +29,8 @@ Não poderá:
 
 O Graphify será utilizado exclusivamente para alimentar a visualização da IDE, sem fornecer contexto automaticamente aos agentes.
 
+Observação somente leitura (permitida): a IDE pode consultar a lista de processos do sistema operacional e ler, depois de gravados, os históricos de sessão que os próprios CLIs mantêm no disco, para mostrar ao usuário quais agentes estão ativos e as ações principais de cada um (painel "Agentes no PC" do modo Agente central). Essa leitura nunca escreve nesses arquivos, nunca é repassada a nenhum agente e não alimenta o grafo 3D.
+
 ---
 
 ## 2. Stack tecnológica

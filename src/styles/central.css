@@ -988,3 +988,251 @@
   background: var(--fill-3);
   color: var(--text);
 }
+
+/* ---------- agentes no PC (monitor) ---------- */
+
+.cx-graph .cx-seg.cx-view {
+  margin-left: -4px;
+}
+.cx-view button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.mon-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mon-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+}
+.mon-side {
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px 12px;
+  border-right: 1px solid var(--line);
+}
+.mon-side h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 6px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-4);
+}
+.mon-empty {
+  margin: 0 6px 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mon-proc,
+.mon-sess {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.mon-proc:disabled {
+  cursor: default;
+}
+.mon-proc:hover:not(:disabled),
+.mon-sess:hover {
+  background: var(--fill-1);
+}
+.mon-sess.on {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.mon-proc-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mon-proc-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+}
+.mon-sess-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.mon-proc-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-4);
+  font-size: 11px;
+}
+.mon-proc-stats {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mon-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mon-main > .cx-graph-empty {
+  flex: 1;
+  height: auto;
+}
+.mon-timeline {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+}
+.mon-ev {
+  display: grid;
+  grid-template-columns: 62px 74px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid var(--line);
+}
+.mon-ev-time {
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  padding-top: 1px;
+}
+.mon-ev-kind {
+  justify-self: start;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  color: var(--text-3);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.k-command .mon-ev-kind {
+  color: var(--arc-light);
+  border-color: rgba(57, 191, 255, 0.35);
+}
+.k-edit .mon-ev-kind,
+.k-write .mon-ev-kind {
+  color: var(--vision-gold);
+  border-color: rgba(213, 182, 106, 0.35);
+}
+.k-error .mon-ev-kind {
+  color: #ef8a98;
+  border-color: rgba(239, 107, 125, 0.4);
+}
+.k-prompt .mon-ev-kind {
+  color: var(--text);
+  border-color: var(--line-3);
+}
+.k-prompt .mon-ev-title {
+  color: var(--text);
+  font-weight: 500;
+}
+.mon-ev-body {
+  min-width: 0;
+}
+.mon-ev-title {
+  display: flex;
+  gap: 6px;
+  color: var(--text-2);
+  word-break: break-word;
+}
+.mon-ev-title.long {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.mon-ev-agent {
+  flex: none;
+  display: inline-flex;
+  color: var(--text-4);
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+.mon-ev-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.mon-ev-more {
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mon-ev-more:hover {
+  color: var(--text-2);
+}
+.mon-ev-detail {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+  color: var(--text-2);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.mon-note {
+  flex: none;
+  margin: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}

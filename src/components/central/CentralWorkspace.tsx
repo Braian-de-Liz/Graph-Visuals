@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Splitter } from "../Splitter";
 import { ToolRegistryPanel } from "./ToolRegistryPanel";
 import { ExecutionGraph } from "./ExecutionGraph";
+import { AgentMonitor } from "./AgentMonitor";
+import { monitorStore } from "../../state/monitor";
 import { ExecutionInspector } from "./ExecutionInspector";
 import { ArtifactExplorer } from "./ArtifactExplorer";
 import { RunPanel } from "./RunPanel";
@@ -29,6 +31,7 @@ export function CentralWorkspace() {
   const tab = toolsStore.use((s) => s.tab);
   const pending = toolsStore.use((s) => s.pending.length);
   const agentsLoaded = sessionsStore.use((s) => s.agentsLoaded);
+  const view = monitorStore.use((s) => s.view);
   const [size, setSize] = useState(() => loadJson(KEY, { left: 300, right: 380, console: 320 }));
   const start = useRef(0);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -47,7 +50,7 @@ export function CentralWorkspace() {
       </aside>
 
       <main className="central-main" ref={mainRef}>
-        <ExecutionGraph />
+        {view === "monitor" ? <AgentMonitor /> : <ExecutionGraph />}
         <Splitter
           axis="y"
           onStart={() => (start.current = size.console)}

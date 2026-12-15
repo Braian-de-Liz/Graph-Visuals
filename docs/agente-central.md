@@ -19,6 +19,29 @@ Ao iniciar o agente central, também é possível escolher um agente personaliza
 do ambiente (ex.: um subagente em `.claude/agents`). A flag oficial do CLI
 (`--agent <nome>`) entra antes da configuração MCP e aparece no comando do rodapé.
 
+## Agentes no PC
+
+Na área central, **Execuções | Agentes no PC** alterna entre o grafo de execuções e o monitor de agentes. O monitor mostra:
+
+- **Em execução:** todo CLI de agente rodando no computador, aberto pela IDE (selo `IDE`) ou em qualquer terminal. Para cada um aparecem a pasta, há quanto tempo está aberto, CPU e memória. Os CLIs reconhecidos são Claude Code, Codex, GitHub Copilot, OpenCode, Kiro CLI e Antigravity. A fonte é a lista de processos do sistema, a mesma do Gerenciador de Tarefas.
+- **Sessões recentes e linha do tempo:** pedidos, respostas, comandos, edições, leituras, buscas, planos, subagentes e falhas de cada sessão, lidos dos históricos que os próprios CLIs gravam:
+  - Claude Code: `~/.claude/projects/*/*.jsonl` (ou `$CLAUDE_CONFIG_DIR`);
+  - Codex: `~/.codex/sessions/AAAA/MM/DD/*.jsonl` (ou `$CODEX_HOME`).
+
+  Arquivos de edição abrem no editor com um clique quando estão dentro do projeto. Copilot, OpenCode, Kiro e Antigravity aparecem, por enquanto, só como processos.
+- **Escopo:** "Este projeto", o padrão, mostra só o que roda dentro da pasta aberta; "Todos" mostra o computador inteiro.
+- **Mostrar ações:** desligado, nenhum histórico é lido e só os processos aparecem.
+
+Garantias (exceção documentada em `spec.md`):
+
+- Somente leitura. Os históricos são abertos sem trava, só depois de gravados, e a IDE nunca escreve neles nem envia nada a um agente.
+- Nada é guardado pela IDE: os eventos ficam só na memória, os últimos 2.000 entre todos os agentes.
+- O grafo 3D continua alimentado só pelo diretório.
+- O trabalho só acontece com o painel aberto: uma consulta a cada 2 s, que lê apenas o que foi acrescentado. Arquivos sem modificação há 12 h são ignorados.
+- Os formatos dos históricos não são uma API oficial dos CLIs. Se mudarem, as ações daquele CLI deixam de aparecer até o leitor ser ajustado, mas os processos continuam.
+
+Código: `src-tauri/src/agent_monitor.rs`, `src/state/monitor.ts` e `src/components/central/AgentMonitor.tsx`.
+
 ## Arquitetura
 
 | Camada | Onde | Responsabilidade |

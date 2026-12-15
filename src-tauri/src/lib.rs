@@ -8,6 +8,7 @@
 //! `execution`, `events`, `orchestration`, `gateway`), independente das
 //! sessões PTY da bancada clássica.
 
+mod agent_monitor;
 mod agent_profiles;
 mod agents;
 mod events;
@@ -45,6 +46,7 @@ pub fn run() {
         .manage(graph::GraphState::default())
         .manage(execution::Core::default())
         .manage(gateway::GatewayState::default())
+        .manage(agent_monitor::MonitorState::default())
         .setup(|app| {
             let core = app.state::<execution::Core>().inner().clone();
             core.init(app.handle());
@@ -79,6 +81,7 @@ pub fn run() {
             agents::agents_detect,
             agents::agent_resolve,
             agent_profiles::agent_profiles,
+            agent_monitor::monitor_poll,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

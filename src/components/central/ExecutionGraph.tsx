@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Icon } from "../Icons";
 import type { ExecState, ExecutionRecord, PlanRecord } from "../../lib/toolsIpc";
 import { cancelPlan, selectExecution, toolsStore } from "../../state/tools";
+import { CentralViewSwitch } from "./AgentMonitor";
 
 export const STATE_LABEL: Record<ExecState, string> = {
   queued: "na fila",
@@ -60,7 +61,7 @@ export function ExecutionGraph() {
   return (
     <section className="cx-graph">
       <header className="cx-head">
-        <strong>Grafo de execuções</strong>
+        <CentralViewSwitch view="executions" />
         <span className="count">{executions.length}</span>
         <div className="cx-seg" role="tablist">
           {(["all", "agents", "plans"] as Filter[]).map((f) => (
