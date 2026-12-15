@@ -112,6 +112,22 @@ export const gitCreateBranch = (name: string) => invoke<void>("git_create_branch
 export const onGitChanged = (cb: () => void): Promise<UnlistenFn> => listen("git://changed", () => cb());
 
 export const agentsDetect = () => invoke<AgentInfo[]>("agents_detect");
+
+/** Agente personalizado definido no ambiente (ex.: subagente em `.claude/agents`). */
+export interface AgentProfile {
+  /** Identificador passado ao CLI. */
+  name: string;
+  description: string | null;
+  scope: "project" | "user";
+  /** Arquivo de definição. */
+  file: string;
+  /** Argumentos exatos que iniciam o CLI com este agente (ex.: ["--agent", "revisor"]). */
+  args: string[];
+}
+
+/** Agentes personalizados que o CLI `agentId` encontra no projeto e na pasta do usuário. */
+export const agentProfiles = (agentId: string, cwd: string | null) =>
+  invoke<AgentProfile[]>("agent_profiles", { agentId, cwd });
 /** Caminho resolvido de um executável escolhido pelo usuário, ou null. */
 export const agentResolve = (command: string) => invoke<string | null>("agent_resolve", { command });
 

@@ -53,6 +53,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 
 **Agentes e terminais**
 - Detecta no PATH: Claude Code, GitHub Copilot, Codex, OpenCode, Kiro CLI, PowerShell e Prompt de Comando. Também é possível adicionar qualquer CLI pelo caminho do executável.
+- **Agentes do ambiente:** os agentes personalizados que o CLI já encontra no projeto ou na sua pasta de usuário aparecem no painel do agente, prontos para iniciar direto. São eles os subagentes do Claude Code (`.claude/agents`), os agentes do OpenCode (`.opencode/agent`), do Copilot CLI (`.github/agents/*.agent.md`) e do Kiro CLI (`.kiro/agents/*.json`). A lista se atualiza quando esses arquivos mudam.
 - Terminais reais (PTY + xterm.js) com copiar/colar no padrão do VS Code.
 - Cinco posições para as sessões: painel inferior e dois andares em cada lateral. Escolha onde o agente abre ao iniciá-lo, ou **arraste a janelinha** até outra posição. Mover uma sessão nunca reinicia o processo.
 
@@ -70,7 +71,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 
 ## Princípios
 
-1. **Isolamento dos agentes é inviolável.** O CLI é iniciado com o executável original, no diretório do projeto, sem argumentos, flags ou variáveis extras. Só o que você digita é repassado ao processo. A IDE não lê, resume nem reaproveita conversas.
+1. **Isolamento dos agentes é inviolável.** O CLI é iniciado com o executável original, no diretório do projeto, sem argumentos, flags ou variáveis extras. A única exceção é escolher um agente do ambiente: nesse caso, por escolha explícita sua, o CLI recebe só a flag oficial de seleção (`claude --agent revisor`), mostrada antes de iniciar. Os arquivos dos agentes são apenas lidos. Só o que você digita é repassado ao processo. A IDE não lê, resume nem reaproveita conversas.
 2. **O Graphify alimenta apenas a visualização.** O grafo nunca é injetado no contexto dos agentes. A saída fica no diretório de cache do app, fora do seu projeto.
 3. **A atividade é observada, não interceptada.** O brilho no grafo vem do File Watcher (gravações em disco). Leituras feitas pelo agente não são visíveis, por design.
 4. **Acesso a arquivos restrito ao projeto aberto.** Todo caminho recebido pelo backend é canonicalizado e validado contra a raiz do projeto.
@@ -135,7 +136,7 @@ As notas da release vêm de `.github/release-notes.md`.
 
 1. **Abra um projeto** (`Ctrl+O`). O último projeto aberto é reaberto automaticamente na próxima vez.
 2. O grafo é carregado do cache e o Graphify roda em segundo plano para atualizá-lo.
-3. **Inicie um agente** pela barra esquerda ou pelo painel inferior. Os ícones de posição ao lado de "Nova sessão" definem onde ele abre.
+3. **Inicie um agente** pela barra esquerda ou pelo painel inferior. Os ícones de posição ao lado de "Nova sessão" definem onde ele abre. Se o CLI tiver agentes personalizados no ambiente, eles aparecem em **Agentes do ambiente**: clique em um deles para abrir a sessão já como esse agente.
 4. Trabalhe com o agente normalmente, digitando no próprio terminal. Os arquivos que ele gravar acendem no grafo.
 5. Clique em um nó para inspecioná-lo e abra o arquivo no editor; use `Ctrl+P` para localizar qualquer coisa.
 

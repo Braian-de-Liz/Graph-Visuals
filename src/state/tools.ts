@@ -33,7 +33,7 @@ import {
   type RegisteredTool,
   type Rule,
 } from "../lib/toolsIpc";
-import type { AgentInfo } from "../lib/ipc";
+import type { AgentInfo, AgentProfile } from "../lib/ipc";
 import { startSession } from "./sessions";
 import { projectStore } from "./project";
 import { toast } from "./ui";
@@ -304,7 +304,7 @@ export async function toggleGateway(on: boolean) {
  * configuração MCP vai na linha de comando desta sessão; para os demais o
  * agente inicia sem argumentos e a configuração é mostrada para registro manual.
  */
-export async function launchCentralAgent(agent: AgentInfo) {
+export async function launchCentralAgent(agent: AgentInfo, profile?: AgentProfile) {
   const root = projectStore.get().root;
   if (!root) {
     toast("Abra um projeto antes de iniciar o agente central.", "error");
@@ -313,9 +313,15 @@ export async function launchCentralAgent(agent: AgentInfo) {
   try {
     if (!toolsStore.get().gateway.running) toolsStore.set({ gateway: await gatewayStart() });
     const key = `c${Date.now().toString(36)}`;
-    const label = `${agent.name} (central)`;
-    const launch = await gatewayLaunchSpec(agent.id, label, key);
-    const sessionId = startSession(agent, root, { args: launch.args, title: `${agent.name} — Agente central` });
+    const label = profile ? `${agent.name} · ${profile.name} (central)` : `${agent.name} (central)`;
+    const spec = await gatewayLaunchSpec(agent.id, label, key);
+    // Agente personalizado escolhido pelo usuário: a flag do CLI vem antes da configuração MCP.
+    const launch = profile ? { ...spec, args: [...profile.args, ...spec.args] } : spec;
+    const sessionId = startSession(agent, root, {
+      args: launch.args,
+      profile: profile?.name,
+      title: profile ? `${agent.name} · ${profile.name} — Agente central` : `${agent.name} — Agente central`,
+    });
     toolsStore.set({ central: { sessionId, key, agentId: agent.id, launch } });
     if (!launch.automatic) toast(`${agent.name} não aceita MCP pela linha de comando: registre o servidor mostrado no painel.`);
   } catch (e) {

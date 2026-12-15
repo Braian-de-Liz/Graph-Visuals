@@ -4,6 +4,7 @@ import { SessionInput, StateChip, StopButton, TerminalHost } from "../AgentSessi
 import { closeSession, sessionsStore } from "../../state/sessions";
 import { projectStore } from "../../state/project";
 import { forgetCentralAgent, launchCentralAgent, toggleGateway, toolsStore } from "../../state/tools";
+import { commandLine, useAgentProfiles } from "../AgentProfiles";
 
 /**
  * Agente central: um CLI de agente conectado ao gateway MCP da IDE, que
@@ -20,6 +21,9 @@ export function CentralAgentConsole() {
   const candidates = agents.filter((a) => a.kind === "agent" && a.path);
   const [pick, setPick] = useState("");
   const chosen = candidates.find((a) => a.id === pick) ?? candidates[0] ?? null;
+  const { supported, profiles } = useAgentProfiles(chosen, root);
+  const [profileName, setProfileName] = useState("");
+  const profile = profiles.find((p) => p.name === profileName) ?? null;
   const session = central ? sessions.find((s) => s.id === central.sessionId) ?? null : null;
   const connected = central ? gateway.clients.filter((c) => c.session === central.key) : [];
 
@@ -54,9 +58,9 @@ export function CentralAgentConsole() {
       <div className="cx-console-body">
         {session ? (
           <>
-            {central && !central.launch.automatic && <ManualSetup config={central.launch.mcpConfig} />}
-            <TerminalHost id={session.id} />
-            <SessionInput session={session} />
+              {central && !central.launch.automatic && <ManualSetup config={central.launch.mcpConfig} />}
+              <TerminalHost id={session.id} />
+              <SessionInput session={session} />
           </>
         ) : (
           <div className="cx-launch">
@@ -66,8 +70,16 @@ export function CentralAgentConsole() {
               aparece no grafo.
             </p>
             {candidates.length ? (
+              <>
               <div className="row">
-                <select className="select" value={chosen?.id ?? ""} onChange={(e) => setPick(e.target.value)}>
+                <select
+                  className="select"
+                  value={chosen?.id ?? ""}
+                  onChange={(e) => {
+                    setPick(e.target.value);
+                    setProfileName("");
+                  }}
+                >
                   {candidates.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
@@ -75,10 +87,36 @@ export function CentralAgentConsole() {
                     </option>
                   ))}
                 </select>
-                <button className="btn btn-sm btn-primary" disabled={!chosen || !root} onClick={() => chosen && void launchCentralAgent(chosen)}>
+                {supported && profiles.length > 0 && (
+                  <select
+                    className="select"
+                    value={profile?.name ?? ""}
+                    title="Iniciar o CLI como um agente personalizado do ambiente"
+                    onChange={(e) => setProfileName(e.target.value)}
+                  >
+                    <option value="">Agente padrão</option>
+                    {profiles.map((p) => (
+                      <option key={`${p.scope}:${p.name}`} value={p.name} title={p.description ?? ""}>
+                        {p.name} ({p.scope === "project" ? "projeto" : "usuário"})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={!chosen || !root}
+                  onClick={() => chosen && void launchCentralAgent(chosen, profile ?? undefined)}
+                >
                   Iniciar agente central
                 </button>
               </div>
+              {chosen && profile && (
+                <p className="muted small" title={profile.file}>
+                  {profile.description ? `${profile.description} · ` : ""}
+                  <code>{commandLine(chosen, profile)}</code> + configuração MCP
+                </p>
+              )}
+              </>
             ) : (
               <p className="muted">Nenhum CLI de agente encontrado no PATH.</p>
             )}

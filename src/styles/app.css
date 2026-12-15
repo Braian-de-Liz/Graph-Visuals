@@ -3395,3 +3395,97 @@ button.status-pill.on {
   font-size: 11.5px;
   color: var(--vision-gold);
 }
+
+/* ---------- agentes personalizados do ambiente ---------- */
+
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  max-height: 28%;
+  min-height: 0;
+}
+.profile-section .icon-btn.small {
+  width: 22px;
+  height: 22px;
+}
+.profile-section code {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.profile-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.profile-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.profile-row:hover:not(:disabled) {
+  background: var(--fill-1);
+  border-color: var(--fill-2);
+}
+.profile-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.profile-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-name {
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-scope {
+  flex: none;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--text-3);
+  background: var(--fill-2);
+}
+.profile-scope.project {
+  color: #8fb8ff;
+}
+.profile-desc {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.profile-cmd {
+  font-family: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

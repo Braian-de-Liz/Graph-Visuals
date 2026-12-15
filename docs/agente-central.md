@@ -15,6 +15,10 @@ recebe, por escolha explícita do usuário, a configuração do servidor MCP
 rodapé do console. Para outros CLIs nada é passado: a configuração é mostrada
 para registro manual. Nenhum arquivo de configuração dos agentes é alterado.
 
+Ao iniciar o agente central, também é possível escolher um agente personalizado
+do ambiente (ex.: um subagente em `.claude/agents`). A flag oficial do CLI
+(`--agent <nome>`) entra antes da configuração MCP e aparece no comando do rodapé.
+
 ## Arquitetura
 
 | Camada | Onde | Responsabilidade |

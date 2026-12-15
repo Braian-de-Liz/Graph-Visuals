@@ -45,6 +45,8 @@ export interface SessionMeta {
   agentName: string;
   /** Rótulo exibido: "AMOTIF — Sessão 1". */
   title: string;
+  /** Agente personalizado com que o CLI foi iniciado (ex.: subagente do Claude Code). */
+  profile: string | null;
   cwd: string | null;
   state: SessionState;
   exitCode: number | null;
@@ -197,25 +199,30 @@ function patchSession(id: string, patch: Partial<SessionMeta>) {
 }
 
 /**
- * Opções usadas só pelo modo Agente central, por escolha explícita do usuário:
- * `args` liga o servidor MCP da IDE ao agente central. A bancada clássica
- * nunca as passa, então o CLI continua iniciado sem nenhum argumento.
+ * Argumentos só existem por escolha explícita do usuário: no modo Agente
+ * central, a configuração MCP; em qualquer modo, a flag oficial do CLI para
+ * iniciar um agente personalizado do ambiente (`profile`). "Nova sessão"
+ * continua iniciando o CLI sem nenhum argumento.
  */
 export interface StartOptions {
   args?: string[];
   title?: string;
+  /** Nome do agente personalizado, só para exibição (os argumentos já vêm em `args`). */
+  profile?: string;
 }
 
 export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOptions = {}): string {
   const id = `s${++seq.n}`;
   const project = cwd ? baseName(cwd) : "Sem projeto";
+  const profile = opts.profile ?? null;
   const ordinal =
-    sessionsStore.get().sessions.filter((s) => s.agentId === agent.id && s.cwd === cwd).length + 1;
+    sessionsStore.get().sessions.filter((s) => s.agentId === agent.id && s.cwd === cwd && (s.profile ?? null) === profile).length + 1;
   const meta: SessionMeta = {
     id,
     agentId: agent.id,
     agentName: agent.name,
-    title: opts.title ?? `${project} — Sessão ${ordinal}`,
+    title: opts.title ?? (profile ? `${project} — ${profile} · Sessão ${ordinal}` : `${project} — Sessão ${ordinal}`),
+    profile,
     cwd,
     state: "starting",
     exitCode: null,
@@ -414,13 +421,19 @@ export function placeSession(id: string | null, dock: Dock) {
 
 /**
  * Inicia uma sessão e a coloca na posição escolhida (padrão: a última usada).
+ * `opts` só é usado quando o usuário escolhe um agente personalizado.
  * Se a posição estiver ocupada, usa a primeira livre em vez de tirar a outra
  * sessão da tela.
  */
-export function launchSession(agent: AgentInfo, cwd: string | null, dock: Dock = settingsStore.get().launchDock): string {
+export function launchSession(
+  agent: AgentInfo,
+  cwd: string | null,
+  dock: Dock = settingsStore.get().launchDock,
+  opts: StartOptions = {},
+): string {
   const s = sessionsStore.get();
   const target = s[DOCK_KEY[dock]] ? (DOCKS.find((d) => !s[DOCK_KEY[d]]) ?? dock) : dock;
-  const id = startSession(agent, cwd);
+  const id = startSession(agent, cwd, opts);
   placeSession(id, target);
   if (target !== dock) toast(`${DOCK_LABEL[dock]} está em uso: sessão aberta em ${DOCK_LABEL[target]}.`);
   setTimeout(() => focusTerminal(id), 150);

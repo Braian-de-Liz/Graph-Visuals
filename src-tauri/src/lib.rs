@@ -8,6 +8,7 @@
 //! `execution`, `events`, `orchestration`, `gateway`), independente das
 //! sessões PTY da bancada clássica.
 
+mod agent_profiles;
 mod agents;
 mod events;
 mod execution;
@@ -73,6 +74,7 @@ pub fn run() {
             graph::graph_load,
             agents::agents_detect,
             agents::agent_resolve,
+            agent_profiles::agent_profiles,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,
