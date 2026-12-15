@@ -70,6 +70,16 @@ export async function checkForUpdates(manual = false): Promise<void> {
     if (manual) toast(`Você já está na versão mais recente (${updaterStore.get().current ?? "?"}).`);
   } catch (e) {
     updaterStore.set({ phase: pending ? "available" : "idle" });
+    // A última release publicada não tem latest.json (ex.: a v0.1.0, anterior
+    // ao autoupdate): não é falha, só não há atualização automática ainda.
+    if (/valid release JSON|404/i.test(String(e))) {
+      updaterStore.set({ lastCheck: Date.now() });
+      if (manual)
+        toast(
+          `Nenhuma atualização automática publicada ainda. Você está na versão ${updaterStore.get().current ?? "?"}; a próxima release já vai chegar por aqui.`,
+        );
+      return;
+    }
     if (manual) toast(`Não foi possível verificar atualizações: ${e}`, "error");
     else console.warn("[updater]", e);
   }
