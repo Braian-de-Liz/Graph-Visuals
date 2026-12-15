@@ -117,6 +117,8 @@ export const agentsDetect = () => invoke<AgentInfo[]>("agents_detect");
 export interface AgentProfile {
   /** Identificador passado ao CLI. */
   name: string;
+  /** Nome de exibição, quando difere do identificador (Copilot CLI). */
+  label: string | null;
   description: string | null;
   scope: "project" | "user";
   /** Arquivo de definição. */

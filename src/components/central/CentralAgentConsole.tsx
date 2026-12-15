@@ -97,7 +97,7 @@ export function CentralAgentConsole() {
                     <option value="">Agente padrão</option>
                     {profiles.map((p) => (
                       <option key={`${p.scope}:${p.name}`} value={p.name} title={p.description ?? ""}>
-                        {p.name} ({p.scope === "project" ? "projeto" : "usuário"}
+                        {p.label ?? p.name} ({p.scope === "project" ? "projeto" : "usuário"}
                         {p.direct ? "" : " · subagente"})
                       </option>
                     ))}

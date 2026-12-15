@@ -121,7 +121,7 @@ export function AgentProfileList({
                 onClick={() => onLaunch(p)}
               >
                 <span className="profile-main">
-                  <span className="profile-name">{p.name}</span>
+                  <span className="profile-name">{p.label ?? p.name}</span>
                   <span className={`profile-scope ${p.scope}`}>{p.scope === "project" ? "projeto" : "usuário"}</span>
                   {!p.direct && <span className="profile-scope sub">subagente</span>}
                 </span>

@@ -19,6 +19,8 @@ use serde::Serialize;
 pub struct AgentProfile {
     /// Identificador usado pelo CLI.
     pub name: String,
+    /// Nome de exibição, quando difere do identificador (Copilot CLI).
+    pub label: Option<String>,
     pub description: Option<String>,
     /// "project" (definido no projeto aberto) ou "user" (na pasta do usuário).
     pub scope: &'static str,
@@ -39,10 +41,14 @@ const MAX_DESC: usize = 300;
 enum Format {
     /// Markdown com frontmatter; o id é o campo `name` (Claude Code, Antigravity).
     MarkdownName,
-    /// Markdown; o id é o nome do arquivo sem `suffix` (OpenCode, Copilot).
+    /// Markdown; o id é o nome do arquivo sem `suffix` (OpenCode).
     MarkdownStem(&'static str),
-    /// JSON com `name` e `description` (Kiro CLI).
-    Json,
+    /// Copilot CLI: `<id>.agent.md`, ou `<id>.md` com `description`; `name`
+    /// é só o nome de exibição; `user-invocable: false` não pode ser escolhido.
+    Copilot,
+    /// Kiro CLI: JSON, ou Markdown com frontmatter; `name` opcional, senão o
+    /// nome do arquivo.
+    Kiro,
     /// TOML com `name` e `description` (Codex).
     Toml,
 }
@@ -124,13 +130,15 @@ fn sources(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> (Vec<
             (out, |n| Some(vec!["--agent".into(), n.into()]))
         }
         "copilot" => {
-            add(p, ".github/agents", "project", Format::MarkdownStem(".agent.md"), Walk::Flat);
-            add(h, ".copilot/agents", "user", Format::MarkdownStem(".agent.md"), Walk::Flat);
+            // No Copilot o agente pessoal vence o do repositório com o mesmo id.
+            let user = env_dir("COPILOT_HOME").or_else(|| h.clone().map(|h| h.join(".copilot")));
+            add(user, "agents", "user", Format::Copilot, Walk::Flat);
+            add(p, ".github/agents", "project", Format::Copilot, Walk::Flat);
             (out, |n| Some(vec![format!("--agent={n}")]))
         }
         "kiro" => {
-            add(p, ".kiro/agents", "project", Format::Json, Walk::Flat);
-            add(h, ".kiro/agents", "user", Format::Json, Walk::Flat);
+            add(p, ".kiro/agents", "project", Format::Kiro, Walk::Flat);
+            add(h, ".kiro/agents", "user", Format::Kiro, Walk::Flat);
             (out, |n| Some(vec!["chat".into(), "--agent".into(), n.into()]))
         }
         "antigravity" => {
@@ -282,8 +290,21 @@ fn collect_files(dir: &Path, walk: Walk, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Nome, descrição e se pode ser o agente principal da sessão.
-fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>, bool)> {
+struct Found {
+    name: String,
+    label: Option<String>,
+    description: Option<String>,
+    /// Pode ser o agente principal da sessão.
+    main: bool,
+}
+
+impl Found {
+    fn new(name: String, description: Option<String>, main: bool) -> Option<Found> {
+        Some(Found { name, label: None, description, main })
+    }
+}
+
+fn read_profile(path: &Path, format: Format) -> Option<Found> {
     let file = path.file_name()?.to_string_lossy().into_owned();
     let lower = file.to_ascii_lowercase();
     if std::fs::metadata(path).ok()?.len() > 512 * 1024 {
@@ -306,9 +327,30 @@ fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>, 
             };
             // Antigravity: `mainAgent: false` só permite uso como subagente.
             let main = field(&fm, "mainAgent").is_none_or(|v| v.trim() != "false");
-            Some((name, field(&fm, "description").map(clip), main))
+            Found::new(name, field(&fm, "description").map(clip), main)
         }
-        Format::Json => {
+        Format::Copilot => {
+            if !lower.ends_with(".md") {
+                return None;
+            }
+            let fm = frontmatter(&std::fs::read_to_string(path).ok()?);
+            let description = field(&fm, "description").map(clip);
+            let name = match lower.strip_suffix(".agent.md") {
+                Some(_) => file[..file.len() - 9].to_string(),
+                // `.md` simples só conta com a `description` obrigatória (evita README.md).
+                None if description.is_some() => file[..file.len() - 3].to_string(),
+                None => return None,
+            };
+            let label = field(&fm, "name").map(str::to_string).filter(|l| *l != name);
+            let main = field(&fm, "user-invocable").is_none_or(|v| v.trim() != "false");
+            Some(Found { name, label, description, main })
+        }
+        Format::Kiro if lower.ends_with(".md") => {
+            let fm = frontmatter(&std::fs::read_to_string(path).ok()?);
+            let name = field(&fm, "name").map(str::to_string).unwrap_or_else(|| file[..file.len() - 3].to_string());
+            Found::new(name, field(&fm, "description").map(clip), true)
+        }
+        Format::Kiro => {
             if !lower.ends_with(".json") {
                 return None;
             }
@@ -316,7 +358,7 @@ fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>, 
             let stem = file[..file.len() - 5].to_string();
             let name = v.get("name").and_then(|n| n.as_str()).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or(stem);
             let desc = v.get("description").and_then(|d| d.as_str()).filter(|d| !d.is_empty()).map(clip);
-            Some((name, desc, true))
+            Found::new(name, desc, true)
         }
         Format::Toml => {
             if !lower.ends_with(".toml") {
@@ -325,7 +367,7 @@ fn read_profile(path: &Path, format: Format) -> Option<(String, Option<String>, 
             let text = std::fs::read_to_string(path).ok()?;
             let name = toml_field(&text, "name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty())?;
             let desc = toml_field(&text, "description").map(|d| clip(&d)).filter(|d| !d.is_empty());
-            Some((name, desc, true))
+            Found::new(name, desc, true)
         }
     }
 }
@@ -338,7 +380,7 @@ fn discover(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> Vec<
         let mut files = Vec::new();
         collect_files(&src.dir, src.walk, 0, &mut files);
         for f in files {
-            let Some((name, description, main)) = read_profile(&f, src.format) else { continue };
+            let Some(Found { name, label, description, main }) = read_profile(&f, src.format) else { continue };
             if !valid_name(&name) || !seen.insert(name.clone()) {
                 continue;
             }
@@ -347,6 +389,7 @@ fn discover(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> Vec<
                 direct: args.is_some(),
                 args: args.unwrap_or_default(),
                 name,
+                label,
                 description,
                 scope: src.scope,
                 file: f.to_string_lossy().into_owned(),
@@ -430,16 +473,40 @@ mod tests {
         write(proj.join(".github/agents/README.md"), "não é agente");
         write(proj.join(".kiro/agents/infra.json"), r#"{"name":"infra","description":"AWS"}"#);
         write(proj.join(".kiro/agents/quebrado.json"), "{");
+        write(proj.join(".kiro/agents/backend.md"), "---\ndescription: APIs\nmodel: x\n---\nVocê é...");
+        write(proj.join(".kiro/agents/arquivo.md"), "---\nname: renomeado\n---\n");
+        write(proj.join(".kiro/agents/velho.json.bak"), r#"{"name":"velho"}"#);
         write(proj.join(".opencode/agent/plano.md"), "---\ndescription: Planeja\nmode: primary\n---\n");
 
-        let c = discover("copilot", Some(&proj), Some(&home));
-        assert_eq!(c.len(), 1);
-        assert_eq!((c[0].name.as_str(), c[0].args.clone()), ("refatorar", vec!["--agent=refatorar".to_string()]));
+        write(proj.join(".github/agents/docs.md"), "---\nname: Escritor de docs\ndescription: Docs\n---\n");
+        write(proj.join(".github/agents/interno.agent.md"), "---\ndescription: x\nuser-invocable: false\n---\n");
+        write(proj.join(".github/agents/pessoal.agent.md"), "---\ndescription: do repositório\n---\n");
+        write(home.join(".copilot/agents/pessoal.agent.md"), "---\ndescription: meu\n---\n");
+        if std::env::var_os("COPILOT_HOME").is_none() {
+            let c = discover("copilot", Some(&proj), Some(&home));
+            let names: Vec<_> = c.iter().map(|p| (p.name.as_str(), p.scope, p.direct)).collect();
+            // README.md sem frontmatter fica de fora; o pessoal vence o do repositório.
+            assert_eq!(
+                names,
+                vec![
+                    ("pessoal", "user", true),
+                    ("docs", "project", true),
+                    ("interno", "project", false),
+                    ("refatorar", "project", true)
+                ]
+            );
+            assert_eq!(c[0].description.as_deref(), Some("meu"));
+            assert_eq!(c[1].label.as_deref(), Some("Escritor de docs"));
+            assert!(c[2].args.is_empty());
+            assert_eq!(c[3].args, vec!["--agent=refatorar".to_string()]);
+        }
 
         let k = discover("kiro", Some(&proj), Some(&home));
-        assert_eq!(k.len(), 1);
-        assert_eq!(k[0].args, vec!["chat", "--agent", "infra"]);
-        assert_eq!(k[0].description.as_deref(), Some("AWS"));
+        let names: Vec<_> = k.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["renomeado", "backend", "infra"]);
+        assert_eq!(k[1].description.as_deref(), Some("APIs"));
+        assert_eq!(k[2].args, vec!["chat", "--agent", "infra"]);
+        assert_eq!(k[2].description.as_deref(), Some("AWS"));
 
         if std::env::var_os("XDG_CONFIG_HOME").is_none() {
             let o = discover("opencode", Some(&proj), Some(&home));
