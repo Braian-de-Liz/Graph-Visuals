@@ -325,6 +325,9 @@ export function startSession(agent: AgentInfo, cwd: string | null, opts: StartOp
   return id;
 }
 
+/** Pedido sugerido para um agente que o CLI só aceita como subagente. */
+export const delegateDraft = (name: string) => `Use o subagente ${name} para: `;
+
 /** Entrega o rascunho sugerido uma única vez ao campo de entrada. */
 export function takeDraft(id: string): string {
   const draft = sessionsStore.get().sessions.find((s) => s.id === id)?.draft ?? "";

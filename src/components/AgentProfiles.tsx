@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
 import { agentProfiles, onFsChanged, type AgentInfo, type AgentProfile } from "../lib/ipc";
-import { launchSession, type Dock } from "../state/sessions";
+import { delegateDraft, launchSession, type Dock } from "../state/sessions";
 import { toast } from "../state/ui";
 
 /** CLIs que aceitam iniciar com um agente personalizado, e onde ele é definido. */
 export const PROFILE_DIRS: Record<string, string> = {
   claude: ".claude/agents",
-  opencode: ".opencode/agent",
+  opencode: ".opencode/agents",
   copilot: ".github/agents",
   kiro: ".kiro/agents",
   antigravity: ".agents/agents",
@@ -16,7 +16,7 @@ export const PROFILE_DIRS: Record<string, string> = {
 
 /** Pastas de agentes cujo conteúdo, ao mudar no projeto, recarrega a lista. */
 const WATCHED =
-  /[\\/](\.claude[\\/]agents|\.opencode[\\/]agents?|\.github[\\/]agents|\.kiro[\\/]agents|[._]agents?[\\/]agents|\.codex[\\/]agents)([\\/]|$)/;
+  /[\\/](\.claude[\\/]agents|\.opencode[\\/]agents?|\.github[\\/]agents|\.kiro[\\/]agents|[._]agents?[\\/]agents|\.codex[\\/]agents)([\\/]|$)|[\\/]opencode\.jsonc?$/;
 
 /** Agentes personalizados de `agent` no projeto `root`, recarregados quando os arquivos mudam. */
 export function useAgentProfiles(agent: AgentInfo | null, root: string | null) {
@@ -24,21 +24,25 @@ export function useAgentProfiles(agent: AgentInfo | null, root: string | null) {
   const [profiles, setProfiles] = useState<AgentProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const agentId = agent?.id ?? null;
+  // Só a resposta do pedido mais recente vale (trocar de agente rápido não mistura listas).
+  const latest = useRef(0);
 
   const reload = useCallback(async () => {
+    const req = ++latest.current;
     if (!supported || !agentId) {
       setProfiles([]);
       return;
     }
     setLoading(true);
+    let list: AgentProfile[] = [];
     try {
-      setProfiles(await agentProfiles(agentId, root));
+      list = await agentProfiles(agentId, root);
     } catch (e) {
       console.error("agent_profiles", e);
-      setProfiles([]);
-    } finally {
-      setLoading(false);
     }
+    if (req !== latest.current) return;
+    setProfiles(list);
+    setLoading(false);
   }, [supported, agentId, root]);
 
   useEffect(() => {
@@ -57,8 +61,7 @@ export function useAgentProfiles(agent: AgentInfo | null, root: string | null) {
 export const commandLine = (agent: AgentInfo, p: AgentProfile) =>
   [agent.command, ...p.args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
 
-/** Pedido sugerido para um agente que o CLI só aceita como subagente. */
-export const delegateDraft = (p: AgentProfile) => `Use o subagente ${p.name} para: `;
+export { delegateDraft };
 
 /**
  * Inicia o CLI como o agente escolhido. Se o CLI só aceita esse agente como
@@ -68,7 +71,7 @@ export const delegateDraft = (p: AgentProfile) => `Use o subagente ${p.name} par
  */
 export function launchProfile(agent: AgentInfo, root: string | null, dock: Dock, p: AgentProfile): string {
   if (p.direct) return launchSession(agent, root, dock, { args: p.args, profile: p.name });
-  const draft = delegateDraft(p);
+  const draft = delegateDraft(p.name);
   const id = launchSession(agent, root, dock, { profile: p.name, draft });
   void navigator.clipboard.writeText(draft).catch(() => {});
   toast(`${agent.name} usa “${p.name}” só como subagente: o pedido ficou pronto no campo de entrada e foi copiado. Complete e envie.`);
@@ -126,7 +129,7 @@ export function AgentProfileList({
                   {!p.direct && <span className="profile-scope sub">subagente</span>}
                 </span>
                 {p.description && <span className="profile-desc">{p.description}</span>}
-                <span className="profile-cmd">{p.direct ? commandLine(agent, p) : `${agent.command} · “${delegateDraft(p)}…”`}</span>
+                <span className="profile-cmd">{p.direct ? commandLine(agent, p) : `${agent.command} · “${delegateDraft(p.name)}…”`}</span>
               </button>
             </li>
           ))}

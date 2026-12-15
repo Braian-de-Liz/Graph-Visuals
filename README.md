@@ -58,7 +58,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
   | CLI | Onde | Ao clicar |
   | --- | --- | --- |
   | Claude Code | `.claude/agents/`, `~/.claude/agents/` | `claude --agent <nome>` |
-  | OpenCode | `.opencode/agent/`, `~/.config/opencode/agent/` | `opencode --agent <nome>` |
+  | OpenCode | `.opencode/agents/` (até a raiz do repositório), `~/.config/opencode/agents/` e a chave `agents` do `opencode.json(c)` | `opencode --agent <nome>` |
   | Copilot CLI | `~/.copilot/agents/` (ou `$COPILOT_HOME/agents`), `.github/agents/` — `*.agent.md` ou `*.md` | `copilot --agent=<nome>` |
   | Kiro CLI | `.kiro/agents/`, `~/.kiro/agents/` — `*.json` ou `*.md` | `kiro-cli chat --agent <nome>` |
   | Antigravity | `.agents/agents/` (até a raiz do repositório), `~/.gemini/config/agents/` | `agy --agent <nome>` |
@@ -66,7 +66,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 
   Em caso de nomes repetidos, vale o do projeto, exceto no Copilot, em que o agente pessoal vence o do repositório (como no próprio CLI).
 
-  O Codex não tem flag para iniciar já como um agente: os agentes dele só rodam como subagentes, chamados pelo agente principal. O mesmo vale para agentes do Antigravity com `mainAgent: false` e do Copilot com `user-invocable: false`. Para esses, a sessão abre sem argumentos e o pedido "Use o subagente <nome> para: " fica pronto no campo de entrada e na área de transferência. Você completa e envia; nada é enviado sozinho.
+  O Codex não tem flag para iniciar já como um agente: os agentes dele só rodam como subagentes, chamados pelo agente principal. O mesmo vale para agentes do OpenCode com `mode: subagent`, do Antigravity com `mainAgent: false` e do Copilot com `user-invocable: false`. Agentes ocultos ou desativados (`hidden`, `disabled`) não aparecem. Para esses, a sessão abre sem argumentos e o pedido "Use o subagente <nome> para: " fica pronto no campo de entrada e na área de transferência. Você completa e envia; nada é enviado sozinho.
 - Terminais reais (PTY + xterm.js) com copiar/colar no padrão do VS Code.
 - Cinco posições para as sessões: painel inferior e dois andares em cada lateral. Escolha onde o agente abre ao iniciá-lo, ou **arraste a janelinha** até outra posição. Mover uma sessão nunca reinicia o processo.
 

@@ -120,7 +120,7 @@ export function CentralAgentConsole() {
                     </>
                   ) : (
                     <>
-                      Só existe como subagente: o pedido <code>{delegateDraft(profile)}…</code> fica pronto no campo de entrada.
+                      Só existe como subagente: o pedido <code>{delegateDraft(profile.name)}…</code> fica pronto no campo de entrada.
                     </>
                   )}
                 </p>

@@ -34,7 +34,7 @@ import {
   type Rule,
 } from "../lib/toolsIpc";
 import type { AgentInfo, AgentProfile } from "../lib/ipc";
-import { startSession } from "./sessions";
+import { delegateDraft, startSession } from "./sessions";
 import { projectStore } from "./project";
 import { toast } from "./ui";
 
@@ -322,7 +322,7 @@ export async function launchCentralAgent(agent: AgentInfo, profile?: AgentProfil
     const sessionId = startSession(agent, root, {
       args: launch.args,
       profile: profile?.name,
-      draft: profile && !profile.direct ? `Use o subagente ${profile.name} para: ` : undefined,
+      draft: profile && !profile.direct ? delegateDraft(profile.name) : undefined,
       title: profile ? `${agent.name} · ${profile.name} — Agente central` : `${agent.name} — Agente central`,
     });
     toolsStore.set({ central: { sessionId, key, agentId: agent.id, launch } });

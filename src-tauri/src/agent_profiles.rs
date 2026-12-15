@@ -41,8 +41,11 @@ const MAX_DESC: usize = 300;
 enum Format {
     /// Markdown com frontmatter; o id é o campo `name` (Claude Code, Antigravity).
     MarkdownName,
-    /// Markdown; o id é o nome do arquivo sem `suffix` (OpenCode).
-    MarkdownStem(&'static str),
+    /// OpenCode: Markdown; o id é o caminho relativo sem `.md`
+    /// (`team/revisor`) ou o campo `name`.
+    OpenCode,
+    /// OpenCode: agentes em `opencode.json(c)`, chave `agents` (ou `agent`).
+    OpenCodeConfig,
     /// Copilot CLI: `<id>.agent.md`, ou `<id>.md` com `description`; `name`
     /// é só o nome de exibição; `user-invocable: false` não pode ser escolhido.
     Copilot,
@@ -61,6 +64,8 @@ enum Walk {
     Recursive,
     /// `<nome>.md` e `<nome>/agent.md`, um nível (Antigravity).
     AgentDirs,
+    /// `dir` é um arquivo único (configuração do OpenCode).
+    File,
 }
 
 struct Source {
@@ -121,11 +126,21 @@ fn sources(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> (Vec<
             let user = env_dir("XDG_CONFIG_HOME")
                 .or_else(|| h.clone().map(|h| h.join(".config")))
                 .map(|c| c.join("opencode"));
-            for rel in [".opencode/agent", ".opencode/agents"] {
-                add(p.clone(), rel, "project", Format::MarkdownStem(".md"), Walk::Recursive);
+            // `.opencode/` no projeto e nos pais (até a raiz do repositório).
+            // `agents/` é o nome atual; `agent/` vem de versões anteriores.
+            for dir in p.as_deref().map(up_to_repo_root).unwrap_or_default() {
+                for rel in [".opencode/agents", ".opencode/agent"] {
+                    add(Some(dir.clone()), rel, "project", Format::OpenCode, Walk::Recursive);
+                }
+                for rel in [".opencode/opencode.jsonc", ".opencode/opencode.json", "opencode.jsonc", "opencode.json"] {
+                    add(Some(dir.clone()), rel, "project", Format::OpenCodeConfig, Walk::File);
+                }
             }
-            for rel in ["agent", "agents"] {
-                add(user.clone(), rel, "user", Format::MarkdownStem(".md"), Walk::Recursive);
+            for rel in ["agents", "agent"] {
+                add(user.clone(), rel, "user", Format::OpenCode, Walk::Recursive);
+            }
+            for rel in ["opencode.jsonc", "opencode.json"] {
+                add(user.clone(), rel, "user", Format::OpenCodeConfig, Walk::File);
             }
             (out, |n| Some(vec!["--agent".into(), n.into()]))
         }
@@ -256,6 +271,55 @@ fn toml_field(text: &str, key: &str) -> Option<String> {
     None
 }
 
+/// JSONC → JSON: remove comentários `//` e `/* */` fora de strings e
+/// vírgulas finais antes de `}` ou `]`.
+fn strip_jsonc(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut in_str) = (0, false);
+    while i < chars.len() {
+        let c = chars[i];
+        if in_str {
+            out.push(c);
+            if c == '\\' && i + 1 < chars.len() {
+                out.push(chars[i + 1]);
+                i += 1;
+            } else if c == '"' {
+                in_str = false;
+            }
+        } else if c == '"' {
+            in_str = true;
+            out.push(c);
+        } else if c == '/' && chars.get(i + 1) == Some(&'/') {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            continue;
+        } else if c == '/' && chars.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
+                i += 1;
+            }
+            i += 2;
+            continue;
+        } else if c == ',' {
+            let next = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+            if !matches!(next, Some('}') | Some(']')) {
+                out.push(c);
+            }
+        } else {
+            out.push(c);
+        }
+        i += 1;
+    }
+    out
+}
+
+/// `true` em YAML (`true`, `"true"`).
+fn yes(v: Option<&str>) -> bool {
+    v.is_some_and(|v| v.trim() == "true")
+}
+
 fn clip(s: &str) -> String {
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     if s.chars().count() <= MAX_DESC {
@@ -271,6 +335,12 @@ fn valid_name(n: &str) -> bool {
 }
 
 fn collect_files(dir: &Path, walk: Walk, depth: usize, out: &mut Vec<PathBuf>) {
+    if walk == Walk::File {
+        if dir.is_file() {
+            out.push(dir.to_path_buf());
+        }
+        return;
+    }
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
@@ -304,29 +374,32 @@ impl Found {
     }
 }
 
-fn read_profile(path: &Path, format: Format) -> Option<Found> {
+fn read_profile(path: &Path, base: &Path, format: Format) -> Option<Found> {
     let file = path.file_name()?.to_string_lossy().into_owned();
     let lower = file.to_ascii_lowercase();
-    if std::fs::metadata(path).ok()?.len() > 512 * 1024 {
-        return None;
-    }
     match format {
-        Format::MarkdownName | Format::MarkdownStem(_) => {
+        Format::MarkdownName => {
             if !lower.ends_with(".md") {
                 return None;
             }
             let fm = frontmatter(&std::fs::read_to_string(path).ok()?);
-            let name = match format {
-                Format::MarkdownStem(suffix) => {
-                    if !lower.ends_with(suffix) {
-                        return None;
-                    }
-                    file[..file.len() - suffix.len()].to_string()
-                }
-                _ => field(&fm, "name")?.to_string(),
-            };
             // Antigravity: `mainAgent: false` só permite uso como subagente.
             let main = field(&fm, "mainAgent").is_none_or(|v| v.trim() != "false");
+            Found::new(field(&fm, "name")?.to_string(), field(&fm, "description").map(clip), main)
+        }
+        Format::OpenCode => {
+            if !lower.ends_with(".md") {
+                return None;
+            }
+            let fm = frontmatter(&std::fs::read_to_string(path).ok()?);
+            if yes(field(&fm, "hidden")) || yes(field(&fm, "disabled")) || yes(field(&fm, "disable")) {
+                return None;
+            }
+            let rel = path.strip_prefix(base).ok()?.with_extension("");
+            let id = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+            let name = field(&fm, "name").map(str::to_string).unwrap_or(id);
+            // `mode: subagent` só roda numa sessão filha, chamado pelo agente principal.
+            let main = field(&fm, "mode").is_none_or(|m| m.trim() != "subagent");
             Found::new(name, field(&fm, "description").map(clip), main)
         }
         Format::Copilot => {
@@ -369,6 +442,38 @@ fn read_profile(path: &Path, format: Format) -> Option<Found> {
             let desc = toml_field(&text, "description").map(|d| clip(&d)).filter(|d| !d.is_empty());
             Found::new(name, desc, true)
         }
+        Format::OpenCodeConfig => None,
+    }
+}
+
+/// Agentes definidos em `opencode.json(c)`, na chave `agents` (ou `agent`,
+/// de versões anteriores). Agentes desativados ou ocultos ficam de fora.
+fn read_opencode_config(path: &Path) -> Vec<Found> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&strip_jsonc(&text)) else { return Vec::new() };
+    let mut out = Vec::new();
+    for key in ["agents", "agent"] {
+        let Some(map) = v.get(key).and_then(|a| a.as_object()) else { continue };
+        for (id, cfg) in map {
+            let flag = |k: &str| cfg.get(k).and_then(|x| x.as_bool()) == Some(true);
+            if flag("disabled") || flag("disable") || flag("hidden") {
+                continue;
+            }
+            let desc = cfg.get("description").and_then(|d| d.as_str()).filter(|d| !d.is_empty()).map(clip);
+            let main = cfg.get("mode").and_then(|m| m.as_str()) != Some("subagent");
+            out.push(Found { name: id.clone(), label: None, description: desc, main });
+        }
+    }
+    out
+}
+
+fn read_profiles(path: &Path, base: &Path, format: Format) -> Vec<Found> {
+    if std::fs::metadata(path).map(|m| m.len() > 512 * 1024).unwrap_or(true) {
+        return Vec::new();
+    }
+    match format {
+        Format::OpenCodeConfig => read_opencode_config(path),
+        _ => read_profile(path, base, format).into_iter().collect(),
     }
 }
 
@@ -380,20 +485,21 @@ fn discover(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> Vec<
         let mut files = Vec::new();
         collect_files(&src.dir, src.walk, 0, &mut files);
         for f in files {
-            let Some(Found { name, label, description, main }) = read_profile(&f, src.format) else { continue };
-            if !valid_name(&name) || !seen.insert(name.clone()) {
-                continue;
+            for Found { name, label, description, main } in read_profiles(&f, &src.dir, src.format) {
+                if !valid_name(&name) || !seen.insert(name.clone()) {
+                    continue;
+                }
+                let args = if main { launch(&name) } else { None };
+                out.push(AgentProfile {
+                    direct: args.is_some(),
+                    args: args.unwrap_or_default(),
+                    name,
+                    label,
+                    description,
+                    scope: src.scope,
+                    file: f.to_string_lossy().into_owned(),
+                });
             }
-            let args = if main { launch(&name) } else { None };
-            out.push(AgentProfile {
-                direct: args.is_some(),
-                args: args.unwrap_or_default(),
-                name,
-                label,
-                description,
-                scope: src.scope,
-                file: f.to_string_lossy().into_owned(),
-            });
         }
     }
     out
@@ -476,7 +582,6 @@ mod tests {
         write(proj.join(".kiro/agents/backend.md"), "---\ndescription: APIs\nmodel: x\n---\nVocê é...");
         write(proj.join(".kiro/agents/arquivo.md"), "---\nname: renomeado\n---\n");
         write(proj.join(".kiro/agents/velho.json.bak"), r#"{"name":"velho"}"#);
-        write(proj.join(".opencode/agent/plano.md"), "---\ndescription: Planeja\nmode: primary\n---\n");
 
         write(proj.join(".github/agents/docs.md"), "---\nname: Escritor de docs\ndescription: Docs\n---\n");
         write(proj.join(".github/agents/interno.agent.md"), "---\ndescription: x\nuser-invocable: false\n---\n");
@@ -508,14 +613,54 @@ mod tests {
         assert_eq!(k[2].args, vec!["chat", "--agent", "infra"]);
         assert_eq!(k[2].description.as_deref(), Some("AWS"));
 
-        if std::env::var_os("XDG_CONFIG_HOME").is_none() {
-            let o = discover("opencode", Some(&proj), Some(&home));
-            assert_eq!(o.len(), 1);
-            assert_eq!(o[0].name, "plano");
-        }
 
         assert!(discover("claude", None, None).is_empty());
         assert!(discover("bash", Some(&proj), Some(&home)).is_empty());
+    }
+
+    #[test]
+    fn strips_jsonc() {
+        let t = "{\n  // comentário\n  \"a\": \"http://x\", /* bloco */\n  \"b\": [1, 2,],\n}";
+        let v: serde_json::Value = serde_json::from_str(&strip_jsonc(t)).unwrap();
+        assert_eq!(v["a"], "http://x");
+        assert_eq!(v["b"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn opencode() {
+        if std::env::var_os("XDG_CONFIG_HOME").is_some() {
+            return;
+        }
+        let root = tmp("opencode");
+        let (proj, home) = (root.join("proj"), root.join("home"));
+        std::fs::create_dir_all(proj.join(".git")).unwrap();
+        write(proj.join(".opencode/agents/team/revisor.md"), "---\ndescription: Revisa\n---\n");
+        write(proj.join(".opencode/agents/ajudante.md"), "---\nmode: subagent\n---\n");
+        write(proj.join(".opencode/agents/oculto.md"), "---\nhidden: true\n---\n");
+        write(proj.join(".opencode/agent/antigo.md"), "---\nname: renomeado\n---\n");
+        write(
+            proj.join("opencode.jsonc"),
+            "{\n  // agentes\n  \"agents\": {\n    \"docs\": { \"description\": \"Docs\", \"mode\": \"all\" },\n    \"off\": { \"disabled\": true },\n    \"filho\": { \"mode\": \"subagent\" },\n  },\n}",
+        );
+        write(home.join(".config/opencode/agents/global.md"), "---\ndescription: G\n---\n");
+        write(home.join(".config/opencode/opencode.json"), r#"{"agent": {"legado": {"description": "L"}}}"#);
+        let list = discover("opencode", Some(&proj), Some(&home));
+        let names: Vec<_> = list.iter().map(|p| (p.name.as_str(), p.scope, p.direct)).collect();
+        assert_eq!(
+            names,
+            vec![
+                ("ajudante", "project", false),
+                ("team/revisor", "project", true),
+                ("renomeado", "project", true),
+                ("docs", "project", true),
+                ("filho", "project", false),
+                ("global", "user", true),
+                ("legado", "user", true),
+            ]
+        );
+        assert_eq!(list[1].args, vec!["--agent", "team/revisor"]);
+        assert!(list[0].args.is_empty());
+        assert_eq!(list[3].description.as_deref(), Some("Docs"));
     }
 
     #[test]
