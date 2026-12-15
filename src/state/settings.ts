@@ -28,6 +28,8 @@ export interface Settings {
   autoSaveDelay: number;
   /** Formatar ao salvar com Ctrl+S (nunca no salvamento automático). */
   formatOnSave: boolean;
+  /** Procurar novas versões ao abrir a IDE (e a cada 6 h). Instalar sempre pede confirmação. */
+  autoUpdate: boolean;
 }
 
 export interface CustomAgent {
@@ -53,6 +55,7 @@ export const settingsStore = createStore<Settings>({
   autoSave: true,
   autoSaveDelay: 1000,
   formatOnSave: false,
+  autoUpdate: true,
   customAgents: [],
   ...loadJson<Partial<Settings>>(KEY, {}),
 });

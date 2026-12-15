@@ -81,6 +81,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 
 **Leve de verdade**
 - Sem Electron, sem servidor HTTP, sem banco de dados. Instalador de ~2–3 MB e executável de ~5 MB.
+- **Atualização pela própria IDE:** quando sai uma versão nova, aparece um botão na barra superior. A instalação só acontece com a sua confirmação, e o pacote precisa da assinatura do projeto. Dá para desligar em Configurações.
 
 ## Princípios
 
@@ -144,6 +145,8 @@ O workflow `.github/workflows/release.yml` gera o instalador do Windows no GitHu
 3. Quando o workflow terminar (uns 15 minutos), revise o rascunho em **Releases** e clique em **Publish release**.
 
 As notas da release vêm de `.github/release-notes.md`.
+
+Quem já tem a IDE instalada recebe a versão nova pela própria IDE: um botão aparece na barra superior e a instalação sempre pede confirmação. O instalador é assinado no workflow, o que exige uma configuração única de chaves. Veja [docs/autoupdate.md](docs/autoupdate.md).
 
 ## Uso
 

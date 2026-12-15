@@ -4,6 +4,7 @@ import { DEFAULT_EXCLUDES, settingsStore } from "../state/settings";
 import { applyExcludes } from "../state/project";
 import { toast, uiStore } from "../state/ui";
 import { KEYBINDINGS, formatKeys } from "../lib/keybindings";
+import { checkForUpdates, promptInstall, updaterStore } from "../state/updater";
 
 /** Manual resumido: os atalhos vêm da tabela KEYBINDINGS, então não ficam defasados. */
 const MANUAL: { title: string; text: string; ids: string[] }[] = [
@@ -29,6 +30,7 @@ function SettingsDialog() {
   const autoSave = settingsStore.use((x) => x.autoSave);
   const autoSaveDelay = settingsStore.use((x) => x.autoSaveDelay);
   const formatOnSave = settingsStore.use((x) => x.formatOnSave);
+  const autoUpdate = settingsStore.use((x) => x.autoUpdate);
   const close = () => uiStore.set({ settingsOpen: false });
   const current = settingsStore.use((x) => x.excludes);
   const parse = (text: string) =>
@@ -144,6 +146,8 @@ function SettingsDialog() {
             </p>
           </section>
 
+          <UpdatesSection autoUpdate={autoUpdate} />
+
           <section>
             <h3>Manual</h3>
             {MANUAL.map((m) => (
@@ -185,6 +189,50 @@ function SettingsDialog() {
         </div>
       </div>
     </div>
+  );
+}
+
+function UpdatesSection({ autoUpdate }: { autoUpdate: boolean }) {
+  const phase = updaterStore.use((s) => s.phase);
+  const current = updaterStore.use((s) => s.current);
+  const version = updaterStore.use((s) => s.version);
+  const lastCheck = updaterStore.use((s) => s.lastCheck);
+  const status =
+    phase === "checking"
+      ? "Verificando…"
+      : phase === "downloading" || phase === "installing"
+        ? `Baixando a versão ${version}…`
+        : phase === "available"
+          ? `Versão ${version} disponível.`
+          : lastCheck
+            ? `Nenhuma versão nova (verificado às ${new Date(lastCheck).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}).`
+            : null;
+  return (
+    <section>
+      <h3>Atualizações</h3>
+      <Toggle
+        label="Procurar atualizações automaticamente"
+        hint="Consulta a última release publicada no GitHub ao abrir a IDE e a cada 6 h. Nada é instalado sem você confirmar, e o pacote só é aceito com a assinatura do projeto."
+        value={autoUpdate}
+        onChange={(v) => settingsStore.set({ autoUpdate: v })}
+      />
+      <div className="row">
+        {phase === "available" ? (
+          <button className="btn btn-sm btn-primary" onClick={() => void promptInstall()}>
+            Atualizar para {version}
+          </button>
+        ) : (
+          <button className="btn btn-sm" disabled={phase !== "idle"} onClick={() => void checkForUpdates(true)}>
+            Verificar agora
+          </button>
+        )}
+        <span className="muted update-status">
+          {current ? `Versão instalada: ${current}` : ""}
+          {current && status ? " · " : ""}
+          {status}
+        </span>
+      </div>
+    </section>
   );
 }
 

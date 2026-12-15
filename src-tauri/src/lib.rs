@@ -35,6 +35,10 @@ pub fn run_bridge(args: &[String]) -> i32 {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Autoupdate: a IDE só consulta o `latest.json` da última release
+        // publicada; baixar e instalar depende de confirmação do usuário.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(project::ProjectState::default())
         .manage(pty::PtyManager::default())
         .manage(watcher::WatcherState::default())

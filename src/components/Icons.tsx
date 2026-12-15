@@ -7,7 +7,7 @@ type IconName =
   | "search" | "settings" | "minimize" | "maximize" | "close" | "plus" | "stop" | "star"
   | "expand" | "collapse" | "chevronRight" | "chevronDown" | "target" | "home" | "x"
   | "refresh" | "orbit" | "folder" | "folderOpen" | "file" | "code" | "save" | "format" | "panelLeft"
-  | "panelRight" | "terminal" | "send" | "layers" | "trash" | "eye" | "dot" | "restore" | "compact" | "branch" | "check" | "bell" | "fileAdd" | "folderAdd" | "copy";
+  | "panelRight" | "terminal" | "send" | "layers" | "trash" | "eye" | "dot" | "restore" | "compact" | "branch" | "check" | "bell" | "fileAdd" | "folderAdd" | "copy" | "download";
 
 const PATHS: Record<IconName, string> = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.2-4.2",
@@ -36,6 +36,7 @@ const PATHS: Record<IconName, string> = {
   code: "M9 8l-4 4 4 4M15 8l4 4-4 4M13.5 5l-3 14",
   format: "M4 6h16M4 10h10M4 14h16M4 18h10",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  download: "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
   panelLeft: "M4 5h16v14H4zM9 5v14",
   panelRight: "M4 5h16v14H4zM15 5v14",
   terminal: "M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h4",

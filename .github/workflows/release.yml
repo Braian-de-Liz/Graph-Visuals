@@ -5,6 +5,11 @@
 # rascunho até alguém revisar e clicar em "Publish release".
 # Só roda manualmente: publicar a release cria a tag, e um gatilho por tag
 # dispararia um segundo build em cima da release já publicada.
+#
+# Autoupdate: o build assina o instalador com a chave dos secrets
+# TAURI_SIGNING_PRIVATE_KEY (e _PASSWORD) e anexa o latest.json. As IDEs
+# instaladas só enxergam a versão nova depois que a release é publicada
+# (rascunhos não contam como "latest"). Lembre de subir a versão antes.
 name: Release
 
 on:
@@ -39,6 +44,33 @@ jobs:
       - name: Instalar dependências do frontend
         run: npm ci
 
+      - name: Conferir a chave do autoupdate
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Falta o secret TAURI_SIGNING_PRIVATE_KEY. Veja docs/autoupdate.md."
+            exit 1
+          fi
+          if grep -q 'COLE_AQUI_A_CHAVE_PUBLICA' src-tauri/tauri.conf.json; then
+            echo "::error::A chave pública do updater ainda não está em src-tauri/tauri.conf.json. Veja docs/autoupdate.md."
+            exit 1
+          fi
+
+      # Só o build da release gera os pacotes assinados; assim `tauri build`
+      # local continua funcionando sem a chave privada.
+      - name: Ativar os artefatos do updater
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(p, "utf8"));
+            c.bundle.createUpdaterArtifacts = true;
+            fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
+          '
+
       - name: Ler as notas da release
         id: notas
         shell: bash
@@ -53,9 +85,14 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: Graph Visuals v__VERSION__ (alpha)
           releaseBody: ${{ steps.notas.outputs.corpo }}
           releaseDraft: true
           prerelease: false
+          # latest.json: aponta o instalador .exe (NSIS), o recomendado nas notas.
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true

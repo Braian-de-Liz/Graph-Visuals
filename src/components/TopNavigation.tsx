@@ -8,6 +8,7 @@ import { graphStore } from "../state/graph";
 import { openProject, pickAndOpenProject, projectStore } from "../state/project";
 import { settingsStore } from "../state/settings";
 import { toggleExplorer, uiStore } from "../state/ui";
+import { promptInstall, updaterStore } from "../state/updater";
 import { revealInOs } from "../lib/ipc";
 import { baseName, pathKey } from "../lib/paths";
 import { ago, useDismiss } from "../lib/useDismiss";
@@ -128,6 +129,7 @@ export function TopNavigation() {
         </button>
           </>
         )}
+        <UpdateButton />
         <NoticesButton />
         <button className="icon-btn" title="Configurações (Ctrl+,)" onClick={() => uiStore.set({ settingsOpen: true })}>
           <Icon name="settings" />
@@ -146,6 +148,34 @@ export function TopNavigation() {
         </div>
       </div>
     </header>
+  );
+}
+
+/** Aparece só quando há uma versão nova (ou enquanto ela é baixada). */
+function UpdateButton() {
+  const phase = updaterStore.use((s) => s.phase);
+  const version = updaterStore.use((s) => s.version);
+  const progress = updaterStore.use((s) => s.progress);
+  if (phase !== "available" && phase !== "downloading" && phase !== "installing") return null;
+  const busy = phase !== "available";
+  const label =
+    phase === "available"
+      ? `v${version}`
+      : phase === "installing"
+        ? "Instalando…"
+        : progress == null
+          ? "Baixando…"
+          : `${Math.round(progress * 100)}%`;
+  return (
+    <button
+      className="update-btn"
+      disabled={busy}
+      title={busy ? `Baixando o Graph Visuals ${version}` : `Graph Visuals ${version} disponível. Clique para atualizar.`}
+      onClick={() => void promptInstall()}
+    >
+      <Icon name="download" size={14} />
+      {label}
+    </button>
   );
 }
 

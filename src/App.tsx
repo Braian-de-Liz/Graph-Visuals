@@ -21,6 +21,7 @@ import { restoreLastProject } from "./state/project";
 import { KeyboardShortcuts } from "./components/KeyboardShortcuts";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { installCloseGuard } from "./state/lifecycle";
+import { installAutoUpdate } from "./state/updater";
 import { settingsStore } from "./state/settings";
 import { CentralWorkspace } from "./components/central/CentralWorkspace";
 
@@ -60,9 +61,11 @@ export default function App() {
     restoreLastProject();
     const unKeys = installKeybindings();
     const unClose = installCloseGuard();
+    const unUpdate = installAutoUpdate();
     return () => {
       unKeys();
       unClose();
+      unUpdate();
     };
   }, []);
 

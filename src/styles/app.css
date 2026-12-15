@@ -3492,3 +3492,32 @@ button.status-pill.on {
 .profile-scope.sub {
   color: #d5b66a;
 }
+
+/* Autoupdate: botão da barra superior, visível só com versão nova. */
+.update-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  margin-right: 4px;
+  border: 1px solid rgba(57, 191, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(57, 191, 255, 0.12);
+  color: var(--arc-light);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+.update-btn:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+.update-btn:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.update-status {
+  font-size: 12px;
+}
