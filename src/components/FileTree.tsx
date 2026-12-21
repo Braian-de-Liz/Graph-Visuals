@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
+import { FileIcon } from "./FileIcon";
 import { openContextMenu } from "./ContextMenu";
 import { fsListDir, type DirEntry } from "../lib/ipc";
 import { baseName, pathKey, toRel } from "../lib/paths";
@@ -283,7 +284,11 @@ function TreeItem({ entry, depth, onOpenFile }: { entry: DirEntry; depth: number
         <span className="tree-chevron">
           {entry.isDir && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
         </span>
-        <Icon name={entry.isDir ? (open ? "folderOpen" : "folder") : "file"} size={14} className="tree-icon" />
+        {entry.isDir ? (
+          <Icon name={open ? "folderOpen" : "folder"} size={14} className="tree-icon" />
+        ) : (
+          <FileIcon name={entry.name} size={14} className="tree-icon" />
+        )}
         {renaming ? <NameInput initial={baseName(entry.path)} /> : <span className="tree-name">{entry.name}</span>}
         {!renaming && change && !active ? (
           <span className="git-badge" title={gitLabel(change)}>

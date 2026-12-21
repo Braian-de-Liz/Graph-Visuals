@@ -1900,6 +1900,9 @@ body.dragging-file * {
   flex: none;
   color: var(--text-4);
 }
+.tree-icon.lang-icon {
+  color: inherit; /* cor de marca vem do fill do svg */
+}
 .tree-item.dir .tree-icon {
   color: var(--text-3);
 }
