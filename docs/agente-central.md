@@ -1,7 +1,27 @@
-# Modo Agente central — Tool Execution System
+# Modo ADE (antes "Agente central")
 
-Segunda interface da IDE, escolhida na barra superior (**Bancada** | **Agente central**).
-A Bancada continua exatamente como antes. O modo Agente central acrescenta uma
+Segunda interface da IDE, escolhida na barra superior (**Bancada** | **ADE**).
+A Bancada continua exatamente como antes.
+
+## Fluxo
+
+A tela principal mostra um grafo de nós dos agentes ativos (processo aberto, ou
+ação nos últimos 5 minutos): cada agente tem sua sequência de passos, ligada aos
+arquivos que ele editou. Um arquivo tocado por mais de um agente vai para
+"Arquivos em comum", destacado em dourado quando alguém o editou. Leituras
+seguidas viram um nó só. À direita ficam os terminais dos agentes abertos pela
+IDE (iniciados sem argumentos, como na Bancada); os abertos fora dela só podem
+ser acompanhados. Os dados vêm do monitor descrito em "Agentes no PC", com os
+mesmos limites: só Claude Code e Codex têm ações; os demais CLIs aparecem só
+como processo, e ações internas de subagentes não são desenhadas. A ligação
+entre processo, histórico e terminal é deduzida por agente, pasta e horário:
+com dois agentes iguais na mesma pasta ela pode trocar.
+
+Código: `src/lib/flow.ts`, `src/components/ade/*` e `src/styles/ade.css`.
+
+## Ferramentas
+
+A aba **Ferramentas** tem o antigo modo Agente central, sem mudanças: uma
 camada de descoberta, gerenciamento e execução de ferramentas externas, inspirada
 no CLI-Anything, e um agente central que as usa via MCP.
 

@@ -23,7 +23,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { installCloseGuard } from "./state/lifecycle";
 import { installAutoUpdate } from "./state/updater";
 import { settingsStore } from "./state/settings";
-import { CentralWorkspace } from "./components/central/CentralWorkspace";
+import { AdeWorkspace } from "./components/ade/AdeWorkspace";
 
 const RAIL = 68;
 /** Largura mínima reservada à região central (grafo e painel inferior). */
@@ -93,7 +93,7 @@ export default function App() {
       <TopNavigation />
       {mode === "central" ? (
         <div className="workspace">
-          <CentralWorkspace />
+          <AdeWorkspace />
           <FloatingCodeEditor />
           <EditorPill />
         </div>

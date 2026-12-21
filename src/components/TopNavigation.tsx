@@ -105,10 +105,10 @@ export function TopNavigation() {
             role="tab"
             aria-selected={mode === "central"}
             className={mode === "central" ? "on" : ""}
-            title="Agente central: ferramentas externas, execuções orquestradas e gateway MCP"
+            title="ADE: fluxo dos agentes ativos, terminais e ferramentas"
             onClick={() => settingsStore.set({ interfaceMode: "central" })}
           >
-            Agente central
+            ADE
           </button>
         </div>
         {mode === "classic" && (

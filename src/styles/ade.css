@@ -1,0 +1,374 @@
+/* ============================================================
+   Modo ADE — fluxo dos agentes ativos
+   ============================================================ */
+.ade {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.ade-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ade-bar .spacer {
+  flex: 1;
+}
+.ade-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.ade-agents {
+  flex: none;
+  width: 230px;
+  overflow: auto;
+  padding: 0 8px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12px;
+}
+.ade-agents h4 {
+  margin: 12px 4px 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.ade-agents ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ade-agents li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border-radius: 6px;
+}
+.ade-agents li.on {
+  background: var(--fill-2);
+}
+.ade-agents li button,
+.ade-launch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ade-launch {
+  padding: 0 6px;
+}
+.ade-launch:hover {
+  background: var(--fill-1);
+}
+.ade-agents li button > span:nth-child(2),
+.ade-launch > span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ade-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ade-main > .cx-graph-empty {
+  flex: 1;
+}
+.ade-flow {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ade-canvas {
+  position: relative;
+  min-width: 100%;
+}
+.ade-canvas > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ade-edge {
+  fill: none;
+  stroke: var(--line-3);
+  stroke-width: 1.2;
+}
+.ade-edge.read {
+  stroke: rgba(57, 191, 255, 0.35);
+  stroke-dasharray: 3 3;
+}
+.ade-edge.edit {
+  stroke: rgba(213, 182, 106, 0.6);
+}
+.ade-lane {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.ade-lane-head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 10px;
+  border: none;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ade-lane-head.on {
+  background: var(--raised);
+  box-shadow: inset 2px 0 0 var(--arc-light);
+}
+.ade-lane-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ade-lane-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ade-lane-text strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.ade-lane-text span {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.ade-lane-empty {
+  position: sticky;
+  align-self: center;
+  padding-left: 14px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.ade-node,
+.ade-file {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid var(--line-2);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ade-node {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 9px;
+  border-radius: var(--radius);
+}
+.ade-node:hover,
+.ade-file:hover {
+  border-color: var(--line-3);
+}
+.ade-node-kind {
+  display: flex;
+  gap: 4px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.ade-node-kind time {
+  margin-left: auto;
+}
+.ade-node-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.ade-node.k-prompt {
+  border-color: var(--line-3);
+  background: var(--fill-3);
+}
+.ade-node.k-edit,
+.ade-node.k-write {
+  border-color: rgba(213, 182, 106, 0.45);
+}
+.ade-node.k-command {
+  border-color: rgba(57, 191, 255, 0.4);
+}
+.ade-node.failed {
+  border-color: var(--vision-red);
+  background: #1c0b10;
+}
+.ade-node.failed .ade-node-kind {
+  color: #f0a1ad;
+}
+.ade-node.on {
+  box-shadow: var(--focus-ring);
+}
+.ade-node.current {
+  animation: ade-glow 1.6s ease-in-out infinite;
+}
+@keyframes ade-glow {
+  50% {
+    box-shadow: 0 0 0 3px rgba(57, 191, 255, 0.35);
+  }
+}
+.ade-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 9px;
+  border-radius: 13px;
+  font: 11px var(--mono);
+  color: var(--text-2);
+}
+.ade-file.edited {
+  border-color: rgba(213, 182, 106, 0.45);
+}
+.ade-file.shared {
+  border-color: var(--vision-gold);
+  color: var(--vision-gold);
+}
+.ade-shared-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.ade-shared-label span {
+  position: sticky;
+  left: 12px;
+}
+.ade-detail {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: 6px 12px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12px;
+}
+.ade-detail header {
+  display: flex;
+  align-items: center;
+}
+.ade-detail .spacer {
+  flex: 1;
+}
+.ade-detail p {
+  margin: 4px 0 8px;
+  word-break: break-word;
+}
+.ade-detail .cx-pre {
+  margin-top: 8px;
+}
+.ade-side {
+  position: relative;
+  flex: none;
+  max-width: 55%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.ade-note {
+  margin: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.ade-term {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ade-term-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 5px 6px 0;
+}
+.ade-term-tabs button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  height: 28px;
+  padding: 0 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: none;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ade-term-tabs button.on {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.ade-term-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ade-term-bar .spacer {
+  flex: 1;
+}
+.ade-term .terminal-host {
+  flex: 1;
+  min-height: 0;
+}
+.ade-term-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 12px;
+}
