@@ -3,9 +3,21 @@
 Segunda interface da IDE, escolhida na barra superior (**Bancada** | **ADE**).
 A Bancada continua exatamente como antes.
 
+## Canvas
+
+A tela principal, com visual inspirado no Maestri: um plano livre com terminais
+de agentes e notas. Arraste o fundo para mover, Ctrl+roda para aproximar, clique
+duplo no cabeçalho para centralizar em 100% (a seleção de texto no terminal só é
+exata sem zoom), e use o minimapa para saltar. O ícone de alvo no cabeçalho puxa
+um cabo entre dois blocos. Os cabos são só visuais: nada passa por eles, e os
+agentes iniciam sem argumentos, como na Bancada. O quadro é salvo por projeto;
+os processos não sobrevivem ao fechar a IDE.
+
+Código: `src/state/canvas.ts`, `src/components/ade/AgentCanvas.tsx`.
+
 ## Fluxo
 
-A tela principal mostra um grafo de nós dos agentes ativos (processo aberto, ou
+A aba Fluxo mostra um grafo de nós dos agentes ativos (processo aberto, ou
 ação nos últimos 5 minutos): cada agente tem sua sequência de passos, ligada aos
 arquivos que ele editou. Um arquivo tocado por mais de um agente vai para
 "Arquivos em comum", destacado em dourado quando alguém o editou. Leituras
