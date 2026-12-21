@@ -1,5 +1,5 @@
 // Logos de linguagem por arquivo (pacote `simple-icons`, CC0), usados na
-// árvore de arquivos e no atlas do grafo.
+// árvore de arquivos.
 // Cores de marca muito escuras são clareadas para ler sobre o fundo Obsidian.
 import {
   siC,
@@ -160,7 +160,7 @@ ICONS.forEach((def, i) => {
 });
 
 /** Índice do ícone para um arquivo (ou -1 se não houver). */
-export function iconIndexFor(sourceFile: string | null): number {
+function iconIndexFor(sourceFile: string | null): number {
   if (!sourceFile) return -1;
   const base = sourceFile.replace(/\\/g, "/").split("/").pop()!.toLowerCase();
   const byName = BY_NAME.get(base);

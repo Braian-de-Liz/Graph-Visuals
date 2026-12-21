@@ -11,7 +11,6 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GraphData } from "./types";
 import { PALETTE, assignCommunities, familyColor, setLastAssignment } from "./palette";
 import { ACTIVITY_TTL } from "../state/activity";
-import { ATLAS_GRID, getIconAtlas, iconIndexFor } from "./langIcons";
 
 const GOLD = new THREE.Color(PALETTE.visionGold);
 const ARC = new THREE.Color(PALETTE.arcLight);
@@ -32,7 +31,6 @@ attribute float aSize;
 attribute float aAlpha;
 attribute float aActiveAt;
 attribute float aActive2At;
-attribute float aIcon;
 uniform float uScale;
 uniform float uTime;
 uniform float uTtl;
@@ -43,8 +41,6 @@ uniform vec2 uDepth;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vActive;
-varying float vIcon;
-varying float vPx;
 float decay(float at) {
   float age = uTime - at;
   return (age >= 0.0 && age < uTtl) ? exp(-age / (uTtl * 0.35)) : 0.0;
@@ -57,10 +53,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   float size = aSize * (1.0 + act * 0.9 * pulse + act2 * 0.3);
-  float px = clamp(size * uScale / max(-mv.z, 0.001), 2.0, 96.0);
-  gl_PointSize = px;
-  vPx = px;
-  vIcon = aIcon;
+  gl_PointSize = clamp(size * uScale / max(-mv.z, 0.001), 2.0, 96.0);
   float fog = smoothstep(uDepth.x, uDepth.y, -mv.z) * (1.0 - max(act, act2));
   vec3 base = mix(aColor, uStark * 1.6, fog * 0.6);
   base = mix(base, uRed, min(act2 * 1.2, 1.0));
@@ -68,16 +61,10 @@ void main() {
   vAlpha = max(aAlpha * (1.0 - fog * 0.45), max(act, act2));
 }`;
 
-// Ícone da linguagem: aparece dentro do disco quando o nó fica grande na tela
-// (fade entre 9 e 20 px), sobre um fundo escuro para o logo se destacar.
 const NODE_FRAG = /* glsl */ `
-uniform sampler2D uAtlas;
-uniform float uGrid;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vActive;
-varying float vIcon;
-varying float vPx;
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float d = length(c);
@@ -89,17 +76,6 @@ void main() {
   float glow = exp(-d * d * 3.0) * vActive * 0.5;
   float a = (disc * 0.9 + halo + glow * 0.9) * vAlpha;
   vec3 col = vColor * (0.8 + disc * 0.3) + vColor * glow * 0.6;
-  float fade = vIcon >= 0.0 ? smoothstep(9.0, 20.0, vPx) : 0.0;
-  if (fade > 0.0) {
-    vec2 uv = c / 0.92 * 0.5 + 0.5;
-    vec2 cell = vec2(mod(vIcon, uGrid), floor(vIcon / uGrid));
-    vec4 t = texture2D(uAtlas, (cell + clamp(uv, 0.0, 1.0)) / uGrid);
-    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-    float backing = smoothstep(0.5, 0.46, d) * fade;
-    col = mix(col, vec3(0.03, 0.045, 0.08), backing * 0.88);
-    col = mix(col, t.rgb, t.a * inside * fade);
-    a = max(a, backing * 0.96 * vAlpha);
-  }
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -382,7 +358,6 @@ export class GraphScene {
     geom.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(n), 1));
     geom.setAttribute("aActiveAt", new THREE.BufferAttribute(new Float32Array(n).fill(-1e6), 1));
     geom.setAttribute("aActive2At", new THREE.BufferAttribute(new Float32Array(n).fill(-1e6), 1));
-    geom.setAttribute("aIcon", new THREE.BufferAttribute(Float32Array.from(data.nodes, (nd) => iconIndexFor(nd.sourceFile)), 1));
     geom.computeBoundingSphere();
     this.nodeMat = new THREE.ShaderMaterial({
       vertexShader: NODE_VERT,
@@ -395,8 +370,6 @@ export class GraphScene {
         uRed: { value: RED_GLOW.clone() },
         uStark: { value: STARK.clone() },
         uDepth: { value: new THREE.Vector2(0, 1) },
-        uAtlas: { value: getIconAtlas() },
-        uGrid: { value: ATLAS_GRID },
       },
       transparent: true,
       depthWrite: false,
