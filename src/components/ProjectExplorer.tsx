@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FileTree } from "./FileTree";
 import { openContextMenu } from "./ContextMenu";
 import { menuFor, startCreate } from "../state/explorer";
@@ -9,8 +9,7 @@ import { representativeNode, sceneApi, selectNode } from "../state/graph";
 import { editorStore, openInEditor, showEditor } from "../state/editor";
 import { uiStore } from "../state/ui";
 import { gitStore, refreshGit } from "../state/git";
-import { gitLabel } from "./FileTree";
-import type { GitChange } from "../lib/ipc";
+import { SourceControl } from "./SourceControl";
 
 /** Abre o arquivo no editor e o localiza no grafo, quando houver nó. */
 export function openFileAndLocate(absPath: string) {
@@ -33,7 +32,7 @@ export function ProjectExplorer() {
   const editorPath = editorStore.use((s) => s.openPath);
   const git = gitStore.use((s) => s.status);
   const isRepo = !!git?.isRepo;
-  const changes = useMemo(() => (git?.changes ?? []).slice().sort((a, b) => a.rel.localeCompare(b.rel)), [git]);
+  const changeCount = git?.changes.length ?? 0;
   const [tab, setTab] = useState<"tree" | "modified">("tree");
 
   /** Novo arquivo/pasta pelo cabeçalho: cria na raiz, com a árvore visível. */
@@ -91,17 +90,12 @@ export function ProjectExplorer() {
               Árvore
             </button>
             <button role="tab" aria-selected={tab === "modified"} className={tab === "modified" ? "on" : ""} onClick={() => setTab("modified")}>
-              {isRepo ? "Alterações" : "Modificados"} <span className="count">{isRepo ? changes.length : modified.size}</span>
+              {isRepo ? "Alterações" : "Modificados"} <span className="count">{isRepo ? changeCount : modified.size}</span>
             </button>
           </div>
           <div className="explorer-body">
             {tab === "modified" && isRepo ? (
-              <FlatList
-                rels={changes.map((c) => c.rel)}
-                changes={changes}
-                root={root}
-                empty="Nenhuma alteração desde o último commit."
-              />
+              <SourceControl root={root} />
             ) : tab === "modified" ? (
               <FlatList rels={[...modified].sort()} root={root} empty="Nenhum arquivo alterado desde a abertura." />
             ) : (
@@ -116,8 +110,7 @@ export function ProjectExplorer() {
   );
 }
 
-function FlatList(props: { rels: string[]; root: string; empty: string; changes?: GitChange[] }) {
-  const { rels, root, empty, changes } = props;
+function FlatList({ rels, root, empty }: { rels: string[]; root: string; empty: string }) {
   if (!rels.length) return <div className="panel-empty">{empty}</div>;
   const move = (el: HTMLElement, dir: 1 | -1) => {
     const next = (dir > 0 ? el.nextElementSibling : el.previousElementSibling) as HTMLElement | null;
@@ -125,11 +118,8 @@ function FlatList(props: { rels: string[]; root: string; empty: string; changes?
   };
   return (
     <ul className="flat-list" role="listbox" aria-label="Arquivos">
-      {rels.map((rel, i) => {
+      {rels.map((rel) => {
         const slash = rel.lastIndexOf("/");
-        const change = changes?.[i];
-        // Arquivo excluído não existe mais no disco: não há o que abrir.
-        const gone = change?.status === "D";
         const abs = joinRel(root, rel);
         return (
           <li
@@ -137,22 +127,20 @@ function FlatList(props: { rels: string[]; root: string; empty: string; changes?
             role="option"
             aria-selected={false}
             tabIndex={0}
-            className={`${change ? `git-${change.status}` : ""} ${gone ? "gone" : ""}`}
-            onClick={() => !gone && openFileAndLocate(abs)}
+            onClick={() => openFileAndLocate(abs)}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") move(e.currentTarget, 1);
               else if (e.key === "ArrowUp") move(e.currentTarget, -1);
-              else if (e.key === "Enter" && !gone) openFileAndLocate(abs);
+              else if (e.key === "Enter") openFileAndLocate(abs);
               else return;
               e.preventDefault();
             }}
-            onContextMenu={(e) => (gone ? e.preventDefault() : openContextMenu(e, menuFor({ path: abs, isDir: false }, openFileAndLocate)))}
-            title={change ? `${rel} — ${gitLabel(change)}` : rel}
+            onContextMenu={(e) => openContextMenu(e, menuFor({ path: abs, isDir: false }, openFileAndLocate))}
+            title={rel}
           >
             <Icon name="file" size={14} />
             <span className="name">{rel.slice(slash + 1)}</span>
             <span className="dir">{rel.slice(0, Math.max(slash, 0))}</span>
-            {change && <span className="git-badge">{change.status}</span>}
           </li>
         );
       })}

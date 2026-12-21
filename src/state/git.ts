@@ -4,8 +4,12 @@ import { createStore } from "../lib/store";
 import {
   gitBranches,
   gitCheckout,
+  gitCommit,
   gitCreateBranch,
+  gitPush,
+  gitStage,
   gitStatus,
+  gitUnstage,
   onFsChanged,
   onGitChanged,
   type GitBranch,
@@ -13,6 +17,7 @@ import {
   type GitStatus,
 } from "../lib/ipc";
 import { dirName } from "../lib/paths";
+import { ask } from "./dialog";
 import { projectStore } from "./project";
 import { toast } from "./ui";
 
@@ -25,6 +30,10 @@ interface GitState {
   dirtyDirs: ReadonlySet<string>;
   branches: GitBranch[];
   switching: boolean;
+  /** Ação de preparar/commit/push em andamento. */
+  busy: null | "stage" | "commit" | "push";
+  /** Mensagem do commit em edição (sobrevive à troca de aba). */
+  message: string;
 }
 
 export const gitStore = createStore<GitState>({
@@ -33,9 +42,11 @@ export const gitStore = createStore<GitState>({
   dirtyDirs: new Set(),
   branches: [],
   switching: false,
+  busy: null,
+  message: "",
 });
 
-const EMPTY = { status: null, byRel: new Map(), dirtyDirs: new Set<string>(), branches: [] };
+const EMPTY = { status: null, byRel: new Map(), dirtyDirs: new Set<string>(), branches: [], message: "" };
 
 function index(changes: GitChange[]) {
   const byRel = new Map<string, GitChange>();
@@ -109,6 +120,59 @@ async function run(action: () => Promise<void>, done: string) {
 
 export const switchBranch = (name: string) => run(() => gitCheckout(name), `Branch: ${name}`);
 export const createBranch = (name: string) => run(() => gitCreateBranch(name), `Branch criada: ${name.trim()}`);
+
+async function sourceControl(busy: NonNullable<GitState["busy"]>, action: () => Promise<void>) {
+  if (gitStore.get().busy || gitStore.get().switching) return;
+  gitStore.set({ busy });
+  try {
+    await action();
+  } catch (e) {
+    toast(String(e), "error");
+  } finally {
+    gitStore.set({ busy: null });
+    await refreshGit();
+  }
+}
+
+/** Uma renomeação entra/sai do índice com as duas pontas. */
+const pathsOf = (changes: GitChange[]) => changes.flatMap((c) => (c.orig ? [c.rel, c.orig] : [c.rel]));
+
+export const stageChanges = (changes: GitChange[]) =>
+  // `orig` de uma renomeação já preparada não existe mais: só o destino.
+  sourceControl("stage", () => gitStage(changes.map((c) => c.rel)));
+export const unstageChanges = (changes: GitChange[]) => sourceControl("stage", () => gitUnstage(pathsOf(changes)));
+
+/** Commita o que está preparado; sem nada preparado, oferece preparar tudo. */
+export async function commitChanges() {
+  const { message, status } = gitStore.get();
+  const changes = status?.changes ?? [];
+  if (!message.trim()) return toast("Escreva a mensagem do commit.", "error");
+  if (changes.some((c) => c.status === "C")) return toast("Resolva os conflitos e prepare os arquivos antes do commit.", "error");
+  let stageFirst: GitChange[] = [];
+  if (!changes.some((c) => c.staged)) {
+    if (!changes.length) return toast("Não há alterações para commitar.");
+    const choice = await ask({
+      title: "Nada preparado para o commit",
+      body: "Preparar todas as alterações e commitar?",
+      items: changes.map((c) => c.rel),
+      actions: [{ id: "all", label: "Preparar tudo e commitar", tone: "primary" }],
+    });
+    if (choice !== "all") return;
+    stageFirst = changes;
+  }
+  await sourceControl("commit", async () => {
+    await gitStage(stageFirst.map((c) => c.rel));
+    await gitCommit(message);
+    gitStore.set({ message: "" });
+    toast("Commit criado.");
+  });
+}
+
+export const pushBranch = () =>
+  sourceControl("push", async () => {
+    await gitPush();
+    toast("Push concluído.");
+  });
 
 export const gitChangeOf = (rel: string) => gitStore.get().byRel.get(rel.toLowerCase());
 

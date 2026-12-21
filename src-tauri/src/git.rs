@@ -1,11 +1,13 @@
 //! Integração mínima com o Git do projeto ativo, via CLI `git`.
 //!
 //! Expõe o status da working tree (alterações até o próximo commit), a lista
-//! de branches e a troca/criação de branch. Os argumentos nunca passam por um
-//! shell; nomes de branch são validados antes de chegar ao `git`.
+//! de branches, a troca/criação de branch e o ciclo preparar → commit → push.
+//! Os argumentos nunca passam por um shell; nomes de branch são validados antes
+//! de chegar ao `git`, e caminhos vão por stdin como texto literal.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde::Serialize;
 use tauri::State;
@@ -13,6 +15,10 @@ use tauri::State;
 use crate::project::ProjectState;
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    git_with_input(root, args, None)
+}
+
+fn git_with_input(root: &Path, args: &[&str], input: Option<&str>) -> Result<String, String> {
     let exe = which::which("git").map_err(|_| "git não encontrado no PATH".to_string())?;
     let mut cmd = Command::new(exe);
     cmd.args(["-c", "core.quotepath=false"])
@@ -27,11 +33,23 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = cmd.output().map_err(|e| format!("falha ao executar git: {e}"))?;
+    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let fail = |e: std::io::Error| format!("falha ao executar git: {e}");
+    let mut child = cmd.spawn().map_err(fail)?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin.write_all(text.as_bytes()).map_err(fail)?;
+    }
+    let out = child.wait_with_output().map_err(fail)?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let mut err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        // Alguns erros (ex.: `commit` sem nada preparado) saem no stdout.
+        if err.is_empty() {
+            err = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        }
         Err(if err.is_empty() { format!("git saiu com {}", out.status) } else { err })
     }
 }
@@ -45,6 +63,10 @@ pub struct GitChange {
     status: char,
     /// Alteração já está no índice (staged).
     staged: bool,
+    /// Há alteração fora do índice (pode coexistir com `staged`).
+    unstaged: bool,
+    /// Caminho de origem de uma renomeação/cópia.
+    orig: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -139,9 +161,7 @@ fn read_status(root: &Path) -> Result<GitStatus, String> {
         let (x, y) = (chars.next().unwrap(), chars.next().unwrap());
         let path = &entry[3..];
         // Renomeações/cópias trazem o caminho de origem no campo seguinte.
-        if matches!(x, 'R' | 'C') || matches!(y, 'R' | 'C') {
-            fields.next();
-        }
+        let orig = if matches!(x, 'R' | 'C') || matches!(y, 'R' | 'C') { fields.next() } else { None };
         // Caminhos vêm relativos à raiz do repositório.
         let Some(rel) = path.strip_prefix(prefix.as_str()) else { continue };
         let rel = rel.trim_end_matches('/');
@@ -149,7 +169,17 @@ fn read_status(root: &Path) -> Result<GitStatus, String> {
             continue;
         }
         let (status, staged) = classify(x, y);
-        st.changes.push(GitChange { rel: rel.to_string(), status, staged });
+        st.changes.push(GitChange {
+            rel: rel.to_string(),
+            status,
+            staged,
+            unstaged: status == 'C' || y != ' ',
+            // Só em renomeação: numa cópia a origem continua existindo.
+            orig: orig
+                .filter(|_| x == 'R' || y == 'R')
+                .and_then(|o| o.strip_prefix(prefix.as_str()))
+                .map(str::to_string),
+        });
     }
     if st.branch.is_empty() {
         st.detached = git(root, &["rev-parse", "--short", "HEAD"]).ok().map(|s| s.trim().to_string());
@@ -184,6 +214,53 @@ fn read_branches(root: &Path) -> Result<Vec<GitBranch>, String> {
         });
     }
     Ok(out)
+}
+
+/// Roda `git <args>` sobre `paths` (relativos à raiz do projeto), lidos do stdin.
+fn git_paths(root: &Path, args: &[&str], paths: &[String]) -> Result<(), String> {
+    // Sem caminhos, `add`/`reset` poderiam agir sobre o repositório inteiro.
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let mut full = vec!["--literal-pathspecs"];
+    full.extend_from_slice(args);
+    full.extend_from_slice(&["--pathspec-from-file=-", "--pathspec-file-nul"]);
+    git_with_input(root, &full, Some(&paths.join("\0")))?;
+    Ok(())
+}
+
+fn stage(root: &Path, paths: &[String]) -> Result<(), String> {
+    git_paths(root, &["add", "-A"], paths)
+}
+
+fn unstage(root: &Path, paths: &[String]) -> Result<(), String> {
+    git_paths(root, &["reset", "-q"], paths)
+}
+
+fn commit(root: &Path, message: &str) -> Result<(), String> {
+    if message.trim().is_empty() {
+        return Err("escreva a mensagem do commit".into());
+    }
+    git_with_input(root, &["commit", "-F", "-"], Some(message))?;
+    Ok(())
+}
+
+/// Envia a branch atual. Sem upstream, publica no `origin` (ou no único remoto).
+fn push(root: &Path) -> Result<(), String> {
+    if git(root, &["rev-parse", "--abbrev-ref", "@{upstream}"]).is_ok() {
+        git(root, &["push"])?;
+        return Ok(());
+    }
+    let branch = git(root, &["symbolic-ref", "--short", "-q", "HEAD"])
+        .map_err(|_| "HEAD destacado: crie uma branch antes do push".to_string())?;
+    let remotes = git(root, &["remote"])?;
+    let remote = remotes
+        .lines()
+        .find(|r| *r == "origin")
+        .or_else(|| remotes.lines().next().filter(|_| remotes.lines().count() == 1))
+        .ok_or("nenhum remoto configurado (use `git remote add origin <url>`)")?;
+    git(root, &["push", "-u", remote, branch.trim()])?;
+    Ok(())
 }
 
 async fn blocking<T: Send + 'static>(
@@ -246,6 +323,30 @@ pub async fn git_create_branch(project: State<'_, ProjectState>, name: String) -
     .await
 }
 
+#[tauri::command]
+pub async fn git_stage(project: State<'_, ProjectState>, paths: Vec<String>) -> Result<(), String> {
+    let root = project.root()?;
+    blocking(move || stage(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn git_unstage(project: State<'_, ProjectState>, paths: Vec<String>) -> Result<(), String> {
+    let root = project.root()?;
+    blocking(move || unstage(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn git_commit(project: State<'_, ProjectState>, message: String) -> Result<(), String> {
+    let root = project.root()?;
+    blocking(move || commit(&root, &message)).await
+}
+
+#[tauri::command]
+pub async fn git_push(project: State<'_, ProjectState>) -> Result<(), String> {
+    let root = project.root()?;
+    blocking(move || push(&root)).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,6 +372,62 @@ mod tests {
         assert_eq!(classify('A', ' '), ('A', true));
         assert_eq!(classify('R', ' '), ('R', true));
         assert_eq!(classify('U', 'U'), ('C', false));
+    }
+
+    #[test]
+    fn stage_commit_push() {
+        let base = std::env::temp_dir().join(format!("gv-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (remote, work) = (base.join("remote.git"), base.join("work"));
+        std::fs::create_dir_all(&remote).unwrap();
+        std::fs::create_dir_all(&work).unwrap();
+        git(&remote, &["init", "--bare", "-q"]).unwrap();
+        git(&work, &["init", "-q"]).unwrap();
+        for (k, v) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")] {
+            git(&work, &["config", k, v]).unwrap();
+        }
+        let write = |f: &str, c: &str| std::fs::write(work.join(f), c).unwrap();
+        // Nomes com caracteres de pathspec precisam ser tratados literalmente.
+        write("[id].ts", "a\n");
+        write("i.ts", "b\n");
+        let paths = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        // Antes do primeiro commit, preparar e retirar funcionam.
+        stage(&work, &paths(&["[id].ts"])).unwrap();
+        let st = read_status(&work).unwrap();
+        assert_eq!(st.changes.iter().filter(|c| c.staged).count(), 1);
+        unstage(&work, &paths(&["[id].ts"])).unwrap();
+        assert!(read_status(&work).unwrap().changes.iter().all(|c| !c.staged));
+        stage(&work, &[]).unwrap();
+        assert!(read_status(&work).unwrap().changes.iter().all(|c| !c.staged));
+
+        assert!(commit(&work, "  ").is_err());
+        assert!(commit(&work, "nada preparado").is_err());
+        stage(&work, &paths(&["[id].ts", "i.ts"])).unwrap();
+        commit(&work, "primeiro\n\ncorpo").unwrap();
+        assert!(read_status(&work).unwrap().changes.is_empty());
+
+        assert!(push(&work).unwrap_err().contains("remoto"));
+        git(&work, &["remote", "add", "origin", remote.to_str().unwrap()]).unwrap();
+        push(&work).unwrap();
+        let st = read_status(&work).unwrap();
+        assert!(st.upstream.is_some() && st.ahead == 0);
+
+        // Preparado e modificado de novo aparece nas duas listas.
+        write("i.ts", "c\n");
+        stage(&work, &paths(&["i.ts"])).unwrap();
+        write("i.ts", "d\n");
+        let st = read_status(&work).unwrap();
+        assert!(st.changes[0].staged && st.changes[0].unstaged);
+
+        // Renomeação informa a origem, e retirar as duas pontas a desfaz.
+        git(&work, &["mv", "[id].ts", "novo.ts"]).unwrap();
+        let st = read_status(&work).unwrap();
+        let r = st.changes.iter().find(|c| c.rel == "novo.ts").unwrap();
+        assert_eq!(r.orig.as_deref(), Some("[id].ts"));
+        unstage(&work, &paths(&["novo.ts", "[id].ts", "i.ts"])).unwrap();
+        assert!(read_status(&work).unwrap().changes.iter().all(|c| !c.staged));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

@@ -3524,3 +3524,80 @@ button.status-pill.on {
 .update-status {
   font-size: 12px;
 }
+
+/* ---------- Git: controle de versão (preparar, commit, push) ---------- */
+.scm-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 8px 8px;
+}
+.scm-message {
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 9px;
+  resize: vertical;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--fill-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.scm-message:focus {
+  border-color: var(--line-3);
+}
+.scm-actions {
+  display: flex;
+  gap: 6px;
+}
+.scm-actions .btn {
+  flex: 1;
+  justify-content: center;
+  white-space: nowrap;
+}
+.scm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-4);
+}
+.scm-head .spacer {
+  flex: 1;
+}
+.scm .flat-list li .git-badge {
+  margin-left: 0;
+}
+.scm .icon-btn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.scm .scm-act {
+  margin-left: auto;
+  opacity: 0;
+}
+.scm li:hover .scm-act,
+.scm li:focus-within .scm-act {
+  opacity: 1;
+}
+/* Nomes longos encurtam para o botão e o status continuarem visíveis. */
+.scm .flat-list .name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scm .flat-list .dir {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.scm .flat-list li > svg {
+  flex: none;
+}

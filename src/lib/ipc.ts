@@ -86,6 +86,10 @@ export interface GitChange {
   rel: string;
   status: GitStatusCode;
   staged: boolean;
+  /** Há alteração fora do índice (pode coexistir com `staged`). */
+  unstaged: boolean;
+  /** Caminho de origem de uma renomeação. */
+  orig: string | null;
 }
 
 export interface GitStatus {
@@ -109,6 +113,10 @@ export const gitStatus = () => invoke<GitStatus>("git_status");
 export const gitBranches = () => invoke<GitBranch[]>("git_branches");
 export const gitCheckout = (name: string) => invoke<void>("git_checkout", { name });
 export const gitCreateBranch = (name: string) => invoke<void>("git_create_branch", { name });
+export const gitStage = (paths: string[]) => invoke<void>("git_stage", { paths });
+export const gitUnstage = (paths: string[]) => invoke<void>("git_unstage", { paths });
+export const gitCommit = (message: string) => invoke<void>("git_commit", { message });
+export const gitPush = () => invoke<void>("git_push");
 export const onGitChanged = (cb: () => void): Promise<UnlistenFn> => listen("git://changed", () => cb());
 
 export const agentsDetect = () => invoke<AgentInfo[]>("agents_detect");
