@@ -27,7 +27,7 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 /// Arquivos de sessão modificados há mais que isso não são acompanhados.
 const RECENT: Duration = Duration::from_secs(12 * 3600);
 /// Ao encontrar um arquivo, lê só o final dele (o histórico antigo não interessa).
-const BOOTSTRAP_BYTES: u64 = 384 * 1024;
+const BOOTSTRAP_BYTES: u64 = 4 * 1024 * 1024;
 /// Máximo lido de um arquivo por consulta.
 const MAX_READ: u64 = 2 * 1024 * 1024;
 /// Intervalo entre buscas por arquivos de sessão novos.
@@ -707,6 +707,19 @@ fn claude_tool(name: &str, input: &Value, ctx: &Ctx) -> (&'static str, String, O
                 })
                 .collect();
             ("plan", format!("Atualizou o plano ({} itens)", lines.len()), Some(lines.join("\n")), vec![])
+        }
+        // Lista de tarefas das versões novas (substitui o TodoWrite).
+        "TaskCreate" => ("plan", format!("Nova tarefa: {}", s(input, "subject").unwrap_or("")), s(input, "description").map(String::from), vec![]),
+        "TaskUpdate" => {
+            let id = s(input, "taskId").unwrap_or("?");
+            let what = match s(input, "status") {
+                Some("completed") => "concluída",
+                Some("in_progress") => "em andamento",
+                Some("deleted") => "removida",
+                _ => "atualizada",
+            };
+            let subject = s(input, "subject").map(|t| format!(": {t}")).unwrap_or_default();
+            ("plan", format!("Tarefa #{id} {what}{subject}"), None, vec![])
         }
         other => {
             let label = other.strip_prefix("mcp__").map(|m| m.replace("__", " · ")).unwrap_or_else(|| other.to_string());
