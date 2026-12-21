@@ -100,6 +100,8 @@ pub struct MonitorSnapshot {
 enum Kind {
     Claude,
     Codex,
+    Kiro,
+    Antigravity,
 }
 
 struct Tail {
@@ -302,6 +304,16 @@ fn roots() -> Vec<(Kind, PathBuf)> {
     if let Some(c) = codex {
         out.push((Kind::Codex, c.join("sessions")));
     }
+    let kiro = std::env::var_os("KIRO_CLI_SESSIONS_DIR").map(PathBuf::from).or_else(|| {
+        std::env::var_os("KIRO_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".kiro"))).map(|k| k.join("sessions").join("cli"))
+    });
+    if let Some(k) = kiro {
+        out.push((Kind::Kiro, k));
+    }
+    let agy = std::env::var_os("ANTIGRAVITY_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".gemini").join("antigravity-cli")));
+    if let Some(a) = agy {
+        out.push((Kind::Antigravity, a.join("brain")));
+    }
     out
 }
 
@@ -368,6 +380,30 @@ fn discover(kind: Kind, root: &Path) -> Vec<(PathBuf, SystemTime)> {
                 }
             }
         }
+        // sessions/cli/<id>.jsonl, com pasta e título em <id>.json.
+        Kind::Kiro => {
+            for f in fs::read_dir(root).into_iter().flatten().flatten() {
+                let f = f.path();
+                if is_jsonl(&f) {
+                    if let Some(t) = recent_file(&f) {
+                        out.push((f, t));
+                    }
+                }
+            }
+        }
+        // brain/<conversa>/.system_generated/logs/transcript_full.jsonl
+        Kind::Antigravity => {
+            for dir in fs::read_dir(root).into_iter().flatten().flatten() {
+                let logs = dir.path().join(".system_generated").join("logs");
+                // O compacto corta saídas longas: só na falta do completo.
+                let file = ["transcript_full.jsonl", "transcript.jsonl"].iter().map(|n| logs.join(n)).find(|p| p.is_file());
+                if let Some(f) = file {
+                    if let Some(t) = recent_file(&f) {
+                        out.push((f, t));
+                    }
+                }
+            }
+        }
     }
     out.sort_by(|a, b| b.1.cmp(&a.1));
     out
@@ -429,6 +465,24 @@ impl Monitor {
             }
             self.tails.insert(path, tail);
         }
+        self.fill_metadata();
+    }
+
+    /// Kiro e Antigravity guardam pasta e título fora do histórico.
+    fn fill_metadata(&mut self) {
+        for (path, tail) in &self.tails {
+            let Some(sess) = self.sessions.get_mut(&tail.key) else { continue };
+            match tail.kind {
+                Kind::Kiro => kiro_metadata(path, sess),
+                Kind::Antigravity if sess.cwd.is_none() => {
+                    // …/antigravity-cli/brain/<id>/.system_generated/logs/<arquivo>
+                    if let Some(home) = path.ancestors().nth(5) {
+                        sess.cwd = antigravity_workspace(&home.join("history.jsonl"), &sess.id, sess.title.as_deref());
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     fn read_tails(&mut self) {
@@ -473,6 +527,8 @@ impl Monitor {
                     match kind {
                         Kind::Claude => parse_claude(&v, &mut ctx),
                         Kind::Codex => parse_codex(&v, &mut ctx),
+                        Kind::Kiro => parse_kiro(&v, &mut ctx),
+                        Kind::Antigravity => parse_antigravity(&v, &mut ctx),
                     }
                 }
                 out.append(&mut ctx.out);
@@ -517,13 +573,17 @@ fn agent_id(k: Kind) -> &'static str {
     match k {
         Kind::Claude => "claude",
         Kind::Codex => "codex",
+        Kind::Kiro => "kiro",
+        Kind::Antigravity => "antigravity",
     }
 }
 
 fn session_id(kind: Kind, path: &Path) -> String {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     match kind {
-        Kind::Claude => stem,
+        Kind::Claude | Kind::Kiro => stem,
+        // O arquivo sempre se chama transcript*: o id é o nome da pasta.
+        Kind::Antigravity => path.ancestors().nth(3).and_then(Path::file_name).map(|s| s.to_string_lossy().into_owned()).unwrap_or(stem),
         // rollout-2025-01-01T10-00-00-<uuid>: o uuid são os últimos 36 caracteres.
         Kind::Codex => stem.get(stem.len().saturating_sub(36)..).unwrap_or(&stem).to_string(),
     }
@@ -881,6 +941,216 @@ fn patch_event(patch: &str, ctx: &Ctx) -> (&'static str, String, Option<String>,
     ("edit", title, None, files)
 }
 
+// ---------------------------------------------------------------- Kiro CLI
+//
+// Formato sem documentação oficial, deduzido de leitores de terceiros; os
+// campos com mais de uma variação conhecida são aceitos nas duas.
+
+fn kiro_metadata(transcript: &Path, sess: &mut AgentSessionInfo) {
+    let file = transcript.with_extension("json");
+    if sess.cwd.is_some() && sess.title.is_some() || fs::metadata(&file).map_or(true, |m| m.len() > MAX_READ) {
+        return;
+    }
+    let Some(v) = fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return };
+    if sess.cwd.is_none() {
+        sess.cwd = s(&v, "cwd").map(String::from);
+    }
+    if let Some(t) = s(&v, "title").filter(|t| !t.trim().is_empty()) {
+        sess.title = Some(clip(t, 90));
+    }
+}
+
+/// Primeiro campo de texto presente entre `keys`.
+fn any<'a>(v: &'a Value, keys: &[&str]) -> Option<&'a str> {
+    keys.iter().find_map(|k| s(v, k))
+}
+
+fn parse_kiro(v: &Value, ctx: &mut Ctx) {
+    let Some(data) = v.get("data") else { return };
+    // O horário é opcional (segundos); sem ele, vale o último conhecido.
+    let ts = match data.get("meta").and_then(|m| m.get("timestamp")).and_then(Value::as_i64) {
+        Some(secs) => {
+            if let Some(sess) = ctx.session() {
+                sess.last = sess.last.max(secs * 1000);
+            }
+            secs * 1000
+        }
+        None => ctx.session().map_or_else(now_ms, |x| x.last),
+    };
+    let blocks = data.get("content").and_then(Value::as_array).cloned().unwrap_or_default();
+    let text = || blocks.iter().filter(|b| self::s(b, "kind") == Some("text")).filter_map(|b| self::s(b, "data")).collect::<Vec<_>>().join("\n");
+    match s(v, "kind") {
+        Some("Prompt") => {
+            if let Some(t) = human_text(&text()) {
+                ctx.push(ts, "prompt", t, None, vec![]);
+            }
+        }
+        Some("AssistantMessage") => {
+            let said = text();
+            if !said.trim().is_empty() {
+                ctx.push(ts, "message", said.trim().to_string(), None, vec![]);
+            }
+            for block in blocks.iter().filter(|b| s(b, "kind") == Some("toolUse")) {
+                let Some(call) = block.get("data") else { continue };
+                let input = call.get("input").cloned().unwrap_or(Value::Null);
+                let (kind, title, detail, files) = kiro_tool(s(call, "name").unwrap_or("ferramenta"), &input, ctx);
+                let id = s(call, "toolUseId");
+                if let Some(id) = id {
+                    ctx.calls.insert(id.to_string(), title.clone());
+                }
+                ctx.push(ts, kind, title, detail, files);
+                ctx.tag_call(id);
+            }
+        }
+        Some("ToolResults") => {
+            // Variação 1: blocos `toolResult` com `status`. Variação 2: mapa `results`.
+            let mut failed: Vec<(String, Option<String>)> = blocks
+                .iter()
+                .filter_map(|b| b.get("data"))
+                .filter(|d| s(d, "status") == Some("error"))
+                .filter_map(|d| {
+                    let detail = d.get("content").and_then(Value::as_array).map(|c| c.iter().filter_map(|x| s(x, "data")).collect::<Vec<_>>().join("\n"));
+                    Some((s(d, "toolUseId")?.to_string(), detail))
+                })
+                .collect();
+            for (id, r) in data.get("results").and_then(Value::as_object).into_iter().flatten() {
+                if let Some(e) = r.get("result").and_then(|x| x.get("Error")) {
+                    failed.push((id.clone(), Some(e.to_string())));
+                }
+            }
+            for (id, detail) in failed {
+                let what = ctx.calls.get(&id).cloned().unwrap_or_else(|| "ação".into());
+                ctx.push(ts, "error", format!("Falhou: {what}"), detail, vec![]);
+                ctx.tag_call(Some(&id));
+            }
+        }
+        _ => {}
+    }
+}
+
+fn kiro_tool(name: &str, input: &Value, ctx: &Ctx) -> (&'static str, String, Option<String>, Vec<String>) {
+    // `read` traz os caminhos em `operations` ou direto em `path`.
+    let mut paths: Vec<String> = input
+        .get("operations")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|o| s(o, "path"))
+        .map(|p| ctx.abs(p))
+        .collect();
+    paths.extend(any(input, &["path", "file_path"]).map(|p| ctx.abs(p)));
+    let names = paths.iter().map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p)).collect::<Vec<_>>().join(", ");
+    let purpose = s(input, "__tool_use_purpose");
+    match name {
+        "shell" | "execute_bash" | "execute_cmd" => {
+            let cmd = s(input, "command").unwrap_or("").to_string();
+            ("command", purpose.map(String::from).unwrap_or_else(|| first_line_of(&cmd)), Some(cmd), vec![])
+        }
+        "read" | "fs_read" => ("read", format!("Leu {names}"), None, paths),
+        "write" | "fs_write" if s(input, "command") == Some("create") => ("write", format!("Gravou {names}"), None, paths),
+        "write" | "fs_write" | "str_replace" | "fs_append" => ("edit", format!("Editou {names}"), None, paths),
+        "delete_file" => ("edit", format!("Excluiu {names}"), None, paths),
+        "grep" | "glob" | "code" => ("search", format!("{name}: {}", any(input, &["pattern", "query", "operation"]).unwrap_or("")), None, vec![]),
+        "web_search" | "web_fetch" => ("web", format!("{}: {}", name, any(input, &["query", "url"]).unwrap_or("")), None, vec![]),
+        "subagent" | "use_subagent" => ("task", format!("Delegou: {}", any(input, &["task", "prompt", "agent"]).or(purpose).unwrap_or("subagente")), None, vec![]),
+        "todo_list" => ("plan", format!("Lista de tarefas: {}", purpose.or_else(|| s(input, "command")).unwrap_or("atualizada")), Some(input.to_string()), vec![]),
+        other => ("tool", other.to_string(), None, vec![]),
+    }
+}
+
+// ---------------------------------------------------------------- Antigravity CLI
+//
+// Também deduzido de terceiros. Uma linha por passo; as chamadas não têm id e
+// os resultados (`GENERIC`) vêm na mesma ordem delas.
+
+/// Os valores dos argumentos costumam vir como JSON dentro de texto.
+fn agy_arg(args: &Value, keys: &[&str]) -> Option<String> {
+    let raw = any(args, keys)?;
+    Some(serde_json::from_str::<String>(raw).unwrap_or_else(|_| raw.to_string()))
+}
+
+/// Pasta da conversa, registrada em `history.jsonl` (por id ou, na primeira
+/// mensagem, ainda sem id, pelo próprio texto).
+fn antigravity_workspace(history: &Path, id: &str, first_prompt: Option<&str>) -> Option<String> {
+    let mut f = File::open(history).ok()?;
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(MAX_READ))).ok()?;
+    let mut buf = Vec::new();
+    f.take(MAX_READ).read_to_end(&mut buf).ok()?;
+    let entries: Vec<Value> = buf.split(|b| *b == b'\n').filter_map(|l| serde_json::from_slice(l).ok()).collect();
+    let by_id = entries.iter().rev().find(|e| s(e, "conversationId") == Some(id));
+    let by_text = || {
+        let first = first_prompt?;
+        entries.iter().rev().find(|e| s(e, "conversationId").is_none() && s(e, "display").is_some_and(|d| clip(d.trim(), 90) == first))
+    };
+    by_id.or_else(by_text).and_then(|e| s(e, "workspace")).map(String::from)
+}
+
+fn parse_antigravity(v: &Value, ctx: &mut Ctx) {
+    let ts = s(v, "created_at").and_then(parse_ts).unwrap_or_else(now_ms);
+    let content = s(v, "content").unwrap_or("");
+    let error = s(v, "status") == Some("ERROR");
+    match s(v, "type") {
+        Some("USER_INPUT") => {
+            // Interrupção: as chamadas sem resultado ficam para trás.
+            ctx.calls.clear();
+            let inner = content.split_once("<USER_REQUEST>").and_then(|(_, r)| r.split_once("</USER_REQUEST>")).map_or(content, |(t, _)| t);
+            if let Some(t) = human_text(inner) {
+                ctx.push(ts, "prompt", t, None, vec![]);
+            }
+        }
+        Some("PLANNER_RESPONSE") => {
+            ctx.calls.clear();
+            if !content.trim().is_empty() {
+                ctx.push(ts, "message", content.trim().to_string(), None, vec![]);
+            }
+            let step = v.get("step_index").and_then(Value::as_u64).unwrap_or(0);
+            for (i, call) in v.get("tool_calls").and_then(Value::as_array).into_iter().flatten().enumerate() {
+                let args = call.get("args").cloned().unwrap_or(Value::Null);
+                let (kind, title, detail, files) = agy_tool(s(call, "name").unwrap_or("ferramenta"), &args, ctx);
+                // Id inventado, de largura fixa: a ordem do texto é a das chamadas.
+                let id = format!("{step:010}-{i:03}");
+                ctx.calls.insert(id.clone(), title.clone());
+                ctx.push(ts, kind, title, detail, files);
+                ctx.tag_call(Some(&id));
+            }
+        }
+        Some("GENERIC") if s(v, "status") != Some("RUNNING") => {
+            let Some(id) = ctx.calls.keys().min().cloned() else { return };
+            let what = ctx.calls.remove(&id).unwrap_or_default();
+            if error {
+                let detail = any(v, &["error", "content"]).map(String::from);
+                ctx.push(ts, "error", format!("Falhou: {what}"), detail, vec![]);
+                ctx.tag_call(Some(&id));
+            }
+        }
+        Some("ERROR_MESSAGE") => {
+            ctx.calls.clear();
+            let detail = any(v, &["error", "content"]).unwrap_or("erro");
+            ctx.push(ts, "error", first_line_of(detail), Some(detail.to_string()), vec![]);
+        }
+        _ => {}
+    }
+}
+
+fn agy_tool(name: &str, args: &Value, ctx: &Ctx) -> (&'static str, String, Option<String>, Vec<String>) {
+    let files: Vec<String> = agy_arg(args, &["Path", "AbsolutePath", "TargetFile"]).map(|p| ctx.abs(&p)).into_iter().collect();
+    let file = files.first().map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string()).unwrap_or_default();
+    match name {
+        "run_command" => {
+            let cmd = agy_arg(args, &["CommandLine"]).unwrap_or_default();
+            ("command", agy_arg(args, &["toolSummary"]).unwrap_or_else(|| first_line_of(&cmd)), Some(cmd), vec![])
+        }
+        "read_file" | "view_file" => ("read", format!("Leu {file}"), None, files),
+        "write_file" | "write_to_file" => ("write", format!("Gravou {file}"), None, files),
+        "edit_file" | "replace_file_content" | "multi_replace_file_content" => ("edit", format!("Editou {file}"), None, files),
+        "grep_search" | "find_by_name" => ("search", format!("{name}: {}", agy_arg(args, &["Query", "Pattern"]).unwrap_or_default()), None, vec![]),
+        "search_web" => ("web", format!("Pesquisou: {}", agy_arg(args, &["query", "Query"]).unwrap_or_default()), None, vec![]),
+        "invoke_subagent" => ("task", format!("Delegou a {}", agy_arg(args, &["Role", "TypeName"]).unwrap_or_else(|| "subagente".into())), None, vec![]),
+        other => ("tool", other.to_string(), None, vec![]),
+    }
+}
+
 // ---------------------------------------------------------------- utilidades
 
 fn first_line_of(s: &str) -> String {
@@ -1023,6 +1293,53 @@ mod tests {
         assert_eq!(m.events[2].call.as_deref(), Some("t1"));
         assert_eq!(m.sessions.values().next().unwrap().title.as_deref(), Some("Testes quebrados"));
         assert_eq!(m.seq, 5);
+    }
+
+    #[test]
+    fn reads_kiro_session() {
+        let d = tmp("kiro");
+        let f = d.join("abc.jsonl");
+        fs::write(d.join("abc.json"), r#"{"session_id":"abc","cwd":"/shop","title":"Arredondamento"}"#).unwrap();
+        let lines = [
+            r#"{"version":"v1","kind":"Prompt","data":{"content":[{"kind":"text","data":"Corrija o cupom"}],"meta":{"timestamp":1791018001}}}"#,
+            r#"{"version":"v1","kind":"AssistantMessage","data":{"content":[{"kind":"toolUse","data":{"toolUseId":"t1","name":"read","input":{"operations":[{"mode":"Line","path":"a.go"}]}}},{"kind":"toolUse","data":{"toolUseId":"t2","name":"write","input":{"command":"strReplace","path":"a.go"}}},{"kind":"toolUse","data":{"toolUseId":"t3","name":"shell","input":{"command":"go test"}}}]}}"#,
+            r#"{"version":"v1","kind":"ToolResults","data":{"content":[{"kind":"toolResult","data":{"toolUseId":"t3","status":"error","content":[{"kind":"text","data":"denied"}]}}]}}"#,
+            r#"{"version":"v1","kind":"ToolResults","data":{"results":{"t2":{"result":{"Error":"x"}}}}}"#,
+        ];
+        fs::write(&f, lines.join("\n") + "\n").unwrap();
+        let mut m = monitor_with(Kind::Kiro, &f);
+        m.fill_metadata();
+        m.read_tails();
+        let got: Vec<_> = m.events.iter().map(|e| (e.kind.as_str(), e.title.as_str())).collect();
+        assert_eq!(got, vec![("prompt", "Corrija o cupom"), ("read", "Leu a.go"), ("edit", "Editou a.go"), ("command", "go test"), ("error", "Falhou: go test"), ("error", "Falhou: Editou a.go")]);
+        let sess = m.sessions.values().next().unwrap();
+        assert_eq!((sess.cwd.as_deref(), sess.title.as_deref()), (Some("/shop"), Some("Arredondamento")));
+        assert!(m.events[1].files[0].ends_with("a.go") && m.events[1].files[0].starts_with("/shop"));
+        assert_eq!(m.events[4].call.as_deref(), Some("t3"));
+    }
+
+    #[test]
+    fn reads_antigravity_transcript() {
+        let home = tmp("agy");
+        let logs = home.join("brain").join("conv-1").join(".system_generated").join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        fs::write(home.join("history.jsonl"), "{\"display\":\"Liste o projeto\",\"workspace\":\"/w\"}\n").unwrap();
+        let f = logs.join("transcript_full.jsonl");
+        let lines = [
+            r#"{"step_index":0,"type":"USER_INPUT","status":"DONE","created_at":"2026-01-01T10:00:00Z","content":"<USER_REQUEST>\nListe o projeto\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"}"#,
+            r#"{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"read_file","args":{"Path":"\"/w/README.md\""}},{"name":"run_command","args":{"CommandLine":"ls"}}]}"#,
+            r#"{"step_index":2,"type":"GENERIC","status":"DONE","content":"ok"}"#,
+            r#"{"step_index":3,"type":"GENERIC","status":"ERROR","error":"falhou"}"#,
+        ];
+        fs::write(&f, lines.join("\n") + "\n").unwrap();
+        assert_eq!(session_id(Kind::Antigravity, &f), "conv-1");
+        let mut m = monitor_with(Kind::Antigravity, &f);
+        m.read_tails();
+        m.fill_metadata();
+        let got: Vec<_> = m.events.iter().map(|e| (e.kind.as_str(), e.title.as_str())).collect();
+        assert_eq!(got, vec![("prompt", "Liste o projeto"), ("read", "Leu README.md"), ("command", "ls"), ("error", "Falhou: ls")]);
+        assert_eq!(m.events[3].call, m.events[2].call);
+        assert_eq!(m.sessions.values().next().unwrap().cwd.as_deref(), Some("/w"));
     }
 
     #[test]

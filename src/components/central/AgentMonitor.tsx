@@ -100,7 +100,7 @@ export function AgentMonitor() {
           </button>
         </div>
         <span className="spacer" />
-        <label className="mon-toggle" title="Lê os históricos que o Claude Code e o Codex gravam no disco. Desligado, mostra só os processos.">
+        <label className="mon-toggle" title="Lê os históricos que o Claude Code, o Codex, o Kiro CLI e o Antigravity gravam no disco. Desligado, mostra só os processos.">
           <input type="checkbox" checked={readSessions} onChange={(e) => setReadSessions(e.target.checked)} />
           Mostrar ações
         </label>
@@ -139,7 +139,7 @@ export function AgentMonitor() {
                 Sessões recentes <span className="count">{sess.length}</span>
               </h4>
               {sess.length === 0 ? (
-                <p className="muted mon-empty">Nenhuma sessão do Claude Code ou do Codex nas últimas 12 h{scope === "project" ? " neste projeto" : ""}.</p>
+                <p className="muted mon-empty">Nenhuma sessão nas últimas 12 h{scope === "project" ? " neste projeto" : ""}.</p>
               ) : (
                 <ul className="mon-list">
                   <li>
@@ -167,7 +167,7 @@ export function AgentMonitor() {
             <Empty>
               <p>Nenhuma ação ainda.</p>
               <p className="muted">
-                Quando um agente do Claude Code ou do Codex rodar um comando, editar ou ler um arquivo, aparece aqui, de qualquer terminal. Os
+                Quando um agente do Claude Code, Codex, Kiro CLI ou Antigravity rodar um comando, editar ou ler um arquivo, aparece aqui, de qualquer terminal. Os
                 demais CLIs aparecem só como processos.
               </p>
             </Empty>

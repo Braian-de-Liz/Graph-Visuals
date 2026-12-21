@@ -200,7 +200,7 @@ export function ExecutionGraph() {
             <p>Nenhuma execução ainda.</p>
             <p className="muted">
               Execute uma operação no painel de ferramentas ou peça ao agente central: cada chamada aparece aqui como um nó
-              ligando o agente à ferramenta. Comandos, edições e leituras dos agentes do Claude Code e do Codex neste projeto
+              ligando o agente à ferramenta. Comandos, edições e leituras dos agentes do Claude Code, Codex, Kiro CLI e Antigravity neste projeto
               também aparecem, como ações observadas{readSessions ? "" : " (ligue “Mostrar ações” em Agentes no PC)"}.
             </p>
           </div>

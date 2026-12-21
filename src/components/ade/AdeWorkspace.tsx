@@ -141,7 +141,7 @@ function Flow(props: { tabs: React.ReactNode; recent: boolean; side: number; set
           <input type="checkbox" checked={recent} onChange={(e) => set({ recent: e.target.checked })} />
           Encerradas
         </label>
-        <label className="mon-toggle" title="Lê os históricos que o Claude Code e o Codex gravam no disco. Desligado, mostra só os processos.">
+        <label className="mon-toggle" title="Lê os históricos que o Claude Code, o Codex, o Kiro CLI e o Antigravity gravam no disco. Desligado, mostra só os processos.">
           <input type="checkbox" checked={readSessions} onChange={(e) => setReadSessions(e.target.checked)} />
           Mostrar ações
         </label>

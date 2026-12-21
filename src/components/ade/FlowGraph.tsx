@@ -20,6 +20,9 @@ export const KIND_LABEL: Record<ActivityKind, string> = {
   error: "falha",
 };
 
+/** CLIs cujo histórico o monitor sabe ler. */
+const WITH_HISTORY = new Set(["claude", "codex", "kiro", "antigravity"]);
+
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 /** Grafo de nós: uma sequência de passos por agente, ligada aos arquivos. */
@@ -73,7 +76,7 @@ export function FlowGraph(props: {
               </button>
               {steps.length === 0 && (
                 <span className="ade-lane-empty" style={{ left: HEAD_W }}>
-                  {lane.agent === "claude" || lane.agent === "codex" ? "Aguardando o primeiro pedido…" : "Este CLI não grava um histórico que a IDE leia: só o processo aparece."}
+                  {WITH_HISTORY.has(lane.agent) ? "Aguardando o primeiro pedido…" : "Este CLI não grava um histórico que a IDE leia: só o processo aparece."}
                 </span>
               )}
             </div>

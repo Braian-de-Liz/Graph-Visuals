@@ -12,8 +12,8 @@ arquivos que ele editou. Um arquivo tocado por mais de um agente vai para
 seguidas viram um nó só. À direita ficam os terminais dos agentes abertos pela
 IDE (iniciados sem argumentos, como na Bancada); os abertos fora dela só podem
 ser acompanhados. Os dados vêm do monitor descrito em "Agentes no PC", com os
-mesmos limites: só Claude Code e Codex têm ações; os demais CLIs aparecem só
-como processo, e ações internas de subagentes não são desenhadas. A ligação
+mesmos limites: só Claude Code, Codex, Kiro CLI e Antigravity têm ações; os demais
+CLIs aparecem só como processo, e ações internas de subagentes não são desenhadas. A ligação
 entre processo, histórico e terminal é deduzida por agente, pasta e horário:
 com dois agentes iguais na mesma pasta ela pode trocar.
 
@@ -46,9 +46,13 @@ Na área central, **Execuções | Agentes no PC** alterna entre o grafo de execu
 - **Em execução:** todo CLI de agente rodando no computador, aberto pela IDE (selo `IDE`) ou em qualquer terminal. Para cada um aparecem a pasta, há quanto tempo está aberto, CPU e memória. Os CLIs reconhecidos são Claude Code, Codex, GitHub Copilot, OpenCode, Kiro CLI e Antigravity. A fonte é a lista de processos do sistema, a mesma do Gerenciador de Tarefas.
 - **Sessões recentes e linha do tempo:** pedidos, respostas, comandos, edições, leituras, buscas, planos, subagentes e falhas de cada sessão, lidos dos históricos que os próprios CLIs gravam:
   - Claude Code: `~/.claude/projects/*/*.jsonl` (ou `$CLAUDE_CONFIG_DIR`);
-  - Codex: `~/.codex/sessions/AAAA/MM/DD/*.jsonl` (ou `$CODEX_HOME`).
+  - Codex: `~/.codex/sessions/AAAA/MM/DD/*.jsonl` (ou `$CODEX_HOME`);
+  - Kiro CLI: `~/.kiro/sessions/cli/*.jsonl` e `*.json` (ou `$KIRO_HOME`);
+  - Antigravity CLI: `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/` e `history.jsonl` (ou `$ANTIGRAVITY_HOME`).
 
-  Arquivos de edição abrem no editor com um clique quando estão dentro do projeto. Copilot, OpenCode, Kiro e Antigravity aparecem, por enquanto, só como processos.
+  Os leitores do Kiro e do Antigravity seguem formatos deduzidos por ferramentas de terceiros e ainda não foram conferidos com arquivos reais. O formato "V3" do Kiro (`sessions/<workspace>/sess_*`) não é lido.
+
+  Arquivos de edição abrem no editor com um clique quando estão dentro do projeto. Copilot e OpenCode aparecem, por enquanto, só como processos.
 - **No grafo de execuções:** as ações observadas também viram nós, com contorno tracejado, ao lado das chamadas MCP. O agente e a sessão ficam à esquerda; a ação no centro, marcada como falha quando o histórico registra erro; e o tipo de ação à direita (Terminal, Edição de arquivos, Leitura, Busca, Web, Subagentes, Plano). O filtro **Observadas** mostra só elas, e clicar num nó abre os detalhes no Inspetor (comando, arquivos, erro). Chamadas ao próprio gateway `graph-visuals` não se repetem, porque já aparecem como execuções. Ações observadas não podem ser reexecutadas nem canceladas pela IDE.
 - **Escopo:** "Este projeto", o padrão, mostra só o que roda dentro da pasta aberta; "Todos" mostra o computador inteiro.
 - **Mostrar ações:** desligado, nenhum histórico é lido e só os processos aparecem.
