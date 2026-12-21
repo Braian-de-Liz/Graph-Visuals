@@ -41,6 +41,38 @@ import {
   siVuedotjs,
   siYaml,
   siZig,
+  siLess,
+  siGradle,
+  siGit,
+  siNpm,
+  siErlang,
+  siJulia,
+  siPerl,
+  siR,
+  siOcaml,
+  siNim,
+  siSolidity,
+  siWebassembly,
+  siLatex,
+  siAstro,
+  siPrisma,
+  siArduino,
+  siFortran,
+  siD,
+  siCrystal,
+  siGleam,
+  siElm,
+  siCoffeescript,
+  siJupyter,
+  siHandlebarsdotjs,
+  siPug,
+  siFsharp,
+  siDotnet,
+  siXml,
+  siMake,
+  siVim,
+  siOdin,
+  siRacket,
 } from "simple-icons";
 
 interface IconDef {
@@ -90,6 +122,38 @@ const ICONS: IconDef[] = [
   { path: siCmake.path, color: "#4C9CE0", exts: ["cmake"], names: ["cmakelists.txt"] },
   { path: siTerraform.path, color: "#9B6BE8", exts: ["tf", "tfvars"] },
   { path: siDocker.path, color: "#4C8DFF", exts: [], names: ["dockerfile"] },
+  { path: siLess.path, color: "#4D7FCC", exts: ["less"] },
+  { path: siGradle.path, color: "#5FB3C8", exts: ["gradle"] },
+  { path: siGit.path, color: "#F2603F", exts: [], names: [".gitignore", ".gitattributes", ".gitmodules"] },
+  { path: siNpm.path, color: "#E0504F", exts: [], names: ["package.json", "package-lock.json", ".npmrc"] },
+  { path: siErlang.path, color: "#E04868", exts: ["erl", "hrl"] },
+  { path: siJulia.path, color: "#B47CCF", exts: ["jl"] },
+  { path: siPerl.path, color: "#39A5D0", exts: ["pl", "pm"] },
+  { path: siR.path, color: "#4C8EE0", exts: ["r"] },
+  { path: siOcaml.path, color: "#F08040", exts: ["ml", "mli"] },
+  { path: siNim.path, color: "#FFE953", exts: ["nim"] },
+  { path: siSolidity.path, color: "#9AA5B1", exts: ["sol"] },
+  { path: siWebassembly.path, color: "#8A78FF", exts: ["wasm", "wat"] },
+  { path: siLatex.path, color: "#2BB3B3", exts: ["tex", "sty"] },
+  { path: siAstro.path, color: "#C26BF0", exts: ["astro"] },
+  { path: siPrisma.path, color: "#6C85B8", exts: ["prisma"] },
+  { path: siArduino.path, color: "#1BB5BE", exts: ["ino"] },
+  { path: siFortran.path, color: "#A07CC8", exts: ["f90", "f95", "f03", "f"] },
+  { path: siD.path, color: "#E0564E", exts: ["d"] },
+  { path: siCrystal.path, color: "#E6EDF3", exts: ["cr"] },
+  { path: siGleam.path, color: "#FFAFF3", exts: ["gleam"] },
+  { path: siElm.path, color: "#3BB0EE", exts: ["elm"] },
+  { path: siCoffeescript.path, color: "#B88A6A", exts: ["coffee"] },
+  { path: siJupyter.path, color: "#F37626", exts: ["ipynb"] },
+  { path: siHandlebarsdotjs.path, color: "#F0772B", exts: ["hbs", "handlebars"] },
+  { path: siPug.path, color: "#D08A78", exts: ["pug", "jade"] },
+  { path: siFsharp.path, color: "#4FA5D8", exts: ["fs", "fsx", "fsi"] },
+  { path: siDotnet.path, color: "#8466EE", exts: ["csproj", "fsproj", "vbproj", "sln"] },
+  { path: siXml.path, color: "#3B8FD6", exts: ["xml", "xsd", "xsl", "xslt"] },
+  { path: siMake.path, color: "#A05CE8", exts: ["mk"], names: ["makefile"] },
+  { path: siVim.path, color: "#2FBF5B", exts: ["vim"] },
+  { path: siOdin.path, color: "#5B9BE8", exts: ["odin"] },
+  { path: siRacket.path, color: "#E0484F", exts: ["rkt"] },
 ];
 
 const BY_EXT = new Map<string, number>();
@@ -110,7 +174,7 @@ export function iconIndexFor(sourceFile: string | null): number {
   return BY_EXT.get(base.slice(dot + 1)) ?? -1;
 }
 
-export const ATLAS_GRID = 8; // 8x8 células
+export const ATLAS_GRID = 10; // 10x10 células
 const CELL = 64;
 
 if (ICONS.length > ATLAS_GRID * ATLAS_GRID) throw new Error("atlas de ícones cheio");

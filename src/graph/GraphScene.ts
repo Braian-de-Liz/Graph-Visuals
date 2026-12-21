@@ -69,7 +69,7 @@ void main() {
 }`;
 
 // Ícone da linguagem: aparece dentro do disco quando o nó fica grande na tela
-// (fade entre 16 e 30 px), sobre um fundo escuro para o logo se destacar.
+// (fade entre 9 e 20 px), sobre um fundo escuro para o logo se destacar.
 const NODE_FRAG = /* glsl */ `
 uniform sampler2D uAtlas;
 uniform float uGrid;
@@ -89,7 +89,7 @@ void main() {
   float glow = exp(-d * d * 3.0) * vActive * 0.5;
   float a = (disc * 0.9 + halo + glow * 0.9) * vAlpha;
   vec3 col = vColor * (0.8 + disc * 0.3) + vColor * glow * 0.6;
-  float fade = vIcon >= 0.0 ? smoothstep(16.0, 30.0, vPx) : 0.0;
+  float fade = vIcon >= 0.0 ? smoothstep(9.0, 20.0, vPx) : 0.0;
   if (fade > 0.0) {
     vec2 uv = c / 0.92 * 0.5 + 0.5;
     vec2 cell = vec2(mod(vIcon, uGrid), floor(vIcon / uGrid));
