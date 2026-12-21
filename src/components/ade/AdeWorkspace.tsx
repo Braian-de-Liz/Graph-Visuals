@@ -5,7 +5,6 @@ import { CentralWorkspace } from "../central/CentralWorkspace";
 import { PermissionPrompt } from "../central/PermissionsPanel";
 import { FlowGraph, KIND_LABEL, clock } from "./FlowGraph";
 import { AdeTerminal } from "./AdeTerminal";
-import { AgentCanvas } from "./AgentCanvas";
 import { buildLanes, layoutFlow, type Lane, type Step } from "../../lib/flow";
 import { monitorStore, setReadSessions, startMonitor } from "../../state/monitor";
 import { detectAgents, sessionsStore, startSession } from "../../state/sessions";
@@ -16,29 +15,18 @@ import { loadJson, saveJson } from "../../lib/store";
 import { pathKey, toRel } from "../../lib/paths";
 import type { AgentInfo } from "../../lib/ipc";
 
-type View = "canvas" | "flow" | "tools";
+type View = "flow" | "tools";
 const KEY = "gv.ade";
 
-/** Modo ADE: canvas de agentes; o fluxo e as ferramentas ficam em abas. */
+/** Modo ADE: o fluxo dos agentes ativos; as ferramentas ficam numa aba. */
 export function AdeWorkspace() {
-  const [prefs, setPrefs] = useState(() => loadJson(KEY, { view: "canvas" as View, recent: false, side: 420 }));
+  const [prefs, setPrefs] = useState(() => loadJson(KEY, { view: "flow" as View, recent: false, side: 420 }));
   useEffect(() => saveJson(KEY, prefs), [prefs]);
   const set = (p: Partial<typeof prefs>) => setPrefs((s) => ({ ...s, ...p }));
   const pending = toolsStore.use((s) => s.pending.length);
 
-  const agentsLoaded = sessionsStore.use((s) => s.agentsLoaded);
-
-  // Pedidos de autorização de agentes (MCP) precisam chegar em qualquer aba.
-  useEffect(() => void initTools(), []);
-  useEffect(() => {
-    if (!agentsLoaded) void detectAgents();
-  }, [agentsLoaded]);
-
   const tabs = (
     <div className="cx-seg" role="tablist" aria-label="Área do ADE">
-      <button role="tab" aria-selected={prefs.view === "canvas"} className={prefs.view === "canvas" ? "on" : ""} onClick={() => set({ view: "canvas" })}>
-        Canvas
-      </button>
       <button role="tab" aria-selected={prefs.view === "flow"} className={prefs.view === "flow" ? "on" : ""} onClick={() => set({ view: "flow" })}>
         Fluxo
       </button>
@@ -55,12 +43,6 @@ export function AdeWorkspace() {
         <>
           <header className="ade-bar">{tabs}</header>
           <CentralWorkspace />
-        </>
-      ) : prefs.view === "canvas" ? (
-        <>
-          <header className="ade-bar">{tabs}</header>
-          <AgentCanvas />
-          <PermissionPrompt />
         </>
       ) : (
         <Flow tabs={tabs} recent={prefs.recent} side={prefs.side} set={set} />
@@ -89,6 +71,8 @@ function Flow(props: { tabs: React.ReactNode; recent: boolean; side: number; set
   const start = useRef(0);
 
   useEffect(() => {
+    // Pedidos de autorização de agentes (MCP) precisam chegar também aqui.
+    void initTools();
     const stop = startMonitor();
     const tick = window.setInterval(() => setNow(Date.now()), 5000);
     return () => {
@@ -96,6 +80,10 @@ function Flow(props: { tabs: React.ReactNode; recent: boolean; side: number; set
       window.clearInterval(tick);
     };
   }, []);
+  useEffect(() => {
+    if (!agentsLoaded) void detectAgents();
+  }, [agentsLoaded]);
+
   const lanes = useMemo(() => {
     const inScope = (cwd: string | null) => scope === "all" || (!!root && !!cwd && toRel(root, cwd) !== null);
     return buildLanes(sessions.filter((s) => inScope(s.cwd)), processes.filter((p) => inScope(p.cwd)), now, recent);
