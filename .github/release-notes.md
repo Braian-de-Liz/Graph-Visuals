@@ -5,6 +5,10 @@ IDE leve em que o código vira um grafo 3D e os agentes de IA rodam ao lado, nos
 - **Atualização automática:** a partir desta versão, as próximas chegam pela própria IDE. Um botão aparece na barra superior quando há versão nova, e nada é instalado sem você confirmar. Quem está na 0.1.0 precisa instalar esta versão à mão uma única vez.
 - **Agentes personalizados:** os agentes que o Claude Code, Codex, Copilot, OpenCode, Kiro e Antigravity já encontram no projeto ou na sua pasta de usuário aparecem no painel do agente, prontos para iniciar direto.
 - **Agentes no PC** (modo Agente central): mostra todos os CLIs de agente rodando no computador, com pasta, CPU e memória, e uma linha do tempo do que as sessões do Claude Code e do Codex estão fazendo. Essas ações também aparecem no grafo de execuções. Tudo é só leitura; nada é enviado aos agentes.
+- **Modo ADE:** o antigo Agente central agora se chama ADE. Ele mostra em grafo o fluxo dos agentes ativos, com o terminal ao lado; o que já existia fica na aba Ferramentas.
+- **Controle de versão no explorador:** preparar arquivos, fazer commit e push sem sair da IDE.
+- **Monitor:** lê mais histórico por sessão, mostra as tarefas do Claude Code e, em caráter experimental, os passos do Kiro CLI e do Antigravity.
+- **Ícones de linguagem** na árvore de arquivos.
 
 > **Versão alpha.** Testada no Windows 10 e 11. macOS e Linux ainda não têm instalador.
 
