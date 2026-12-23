@@ -127,7 +127,7 @@ struct Monitor {
 #[derive(Default)]
 pub struct MonitorState(Mutex<Monitor>);
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn monitor_poll(state: tauri::State<'_, MonitorState>, since: u64, read_sessions: bool) -> MonitorSnapshot {
     let mut m = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let processes = m.processes();

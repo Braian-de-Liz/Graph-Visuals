@@ -36,7 +36,7 @@ const SHELLS: &[(&str, &str, &str)] = &[
 #[cfg(not(windows))]
 const SHELLS: &[(&str, &str, &str)] = &[("bash", "bash", "bash"), ("zsh", "zsh", "zsh")];
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agents_detect() -> Vec<AgentInfo> {
     let make = |kind: &'static str| {
         move |&(id, name, command): &(&'static str, &'static str, &'static str)| AgentInfo {
@@ -57,7 +57,7 @@ pub fn agents_detect() -> Vec<AgentInfo> {
 /// Resolve o caminho informado pelo usuário para um agente personalizado.
 /// Aceita o caminho completo do executável ou um nome que esteja no PATH.
 /// Retorna o caminho resolvido, ou `None` se não for executável.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_resolve(command: String) -> Option<String> {
     let trimmed = command.trim();
     if trimmed.is_empty() {

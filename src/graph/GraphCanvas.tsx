@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GraphScene } from "./GraphScene";
+import { sameLayout, type GraphData } from "./types";
 import type { LayoutRequest, LayoutResponse } from "./layout.worker";
 import { graphStore, nodeIndexOf, nodesOfFile, registerScene, selectNode } from "../state/graph";
 import { settingsStore } from "../state/settings";
@@ -10,6 +11,8 @@ export function GraphCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GraphScene | null>(null);
   const prevPositions = useRef(new Map<string, [number, number, number]>());
+  /** Grafo que está na cena, já com layout. */
+  const laidOut = useRef<GraphData | null>(null);
   const graph = graphStore.use((s) => s.graph);
   const selectedId = graphStore.use((s) => s.selectedId);
   const ambient = settingsStore.use((s) => s.ambientMotion);
@@ -50,8 +53,11 @@ export function GraphCanvas() {
     if (!graph) {
       sceneRef.current?.clear();
       prevPositions.current = new Map();
+      laidOut.current = null;
       return;
     }
+    // Editar código costuma mudar só as linhas dos símbolos: a cena continua valendo.
+    if (laidOut.current && sameLayout(laidOut.current, graph)) return;
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
     const n = graph.nodes.length;
     const edges = new Uint32Array(graph.edges.length * 2);
@@ -78,6 +84,7 @@ export function GraphCanvas() {
       const map = new Map<string, [number, number, number]>();
       graph.nodes.forEach((node, i) => map.set(node.id, [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]));
       prevPositions.current = map;
+      laidOut.current = graph;
       setLayoutVersion((v) => v + 1);
       worker.terminate();
     };

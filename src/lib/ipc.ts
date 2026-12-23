@@ -47,6 +47,8 @@ export type PtyEvent =
 
 export interface FsChanged {
   paths: string[];
+  /** Algo foi criado, removido ou renomeado (não só gravado). */
+  structural: boolean;
   rescan: boolean;
 }
 

@@ -9,6 +9,7 @@ use std::path::{Component, Path, PathBuf};
 
 use tauri::State;
 
+use crate::fs_ops::FILE_IO;
 use crate::project::{path_to_string, ProjectState};
 
 /// Valida um único nome de arquivo/pasta (regras do Windows, que são as mais restritas).
@@ -51,7 +52,7 @@ fn safe_relative(name: &str) -> Result<PathBuf, String> {
 
 /// Cria um arquivo vazio ou uma pasta dentro de `parent`. Aceita subpastas
 /// ("a/b/c.ts"), como o VS Code. Retorna o caminho criado.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_create(project: State<'_, ProjectState>, parent: String, name: String, is_dir: bool) -> Result<String, String> {
     let parent = project.resolve_inside(&parent)?;
     if !parent.is_dir() {
@@ -77,8 +78,9 @@ pub fn fs_create(project: State<'_, ProjectState>, parent: String, name: String,
 }
 
 /// Renomeia um arquivo ou pasta na mesma pasta. Retorna o novo caminho.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_rename(project: State<'_, ProjectState>, path: String, new_name: String) -> Result<String, String> {
+    let _io = FILE_IO.write().unwrap();
     let source = project.resolve_inside(&path)?;
     if source == project.root()? {
         return Err("não é possível renomear a raiz do projeto".into());
@@ -111,8 +113,9 @@ fn resolve_pair(project: &ProjectState, path: &str, dest_dir: &str) -> Result<(P
 }
 
 /// Move um arquivo ou pasta para `dest_dir`. Retorna o novo caminho.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_move(project: State<'_, ProjectState>, path: String, dest_dir: String) -> Result<String, String> {
+    let _io = FILE_IO.write().unwrap();
     let (source, dest) = resolve_pair(&project, &path, &dest_dir)?;
     let name = source.file_name().ok_or("caminho sem nome")?;
     let target = dest.join(name);
@@ -133,7 +136,7 @@ pub fn fs_move(project: State<'_, ProjectState>, path: String, dest_dir: String)
 
 /// Copia um arquivo ou pasta para `dest_dir`; se o nome já existir, usa
 /// "nome copia", "nome copia 2"… Retorna o novo caminho.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_copy(project: State<'_, ProjectState>, path: String, dest_dir: String) -> Result<String, String> {
     let (source, dest) = resolve_pair(&project, &path, &dest_dir)?;
     let name = source.file_name().ok_or("caminho sem nome")?.to_string_lossy().to_string();
@@ -171,13 +174,17 @@ fn copy_recursive(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Move um arquivo ou pasta para a Lixeira (recuperável), como o VS Code.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_delete(project: State<'_, ProjectState>, path: String) -> Result<(), String> {
     let target = project.resolve_inside(&path)?;
     if target == project.root()? {
         return Err("não é possível excluir a raiz do projeto".into());
     }
-    trash::delete(&target).map_err(|e| e.to_string())
+    // No Windows a Lixeira usa COM, que é inicializado por thread: uma thread
+    // própria evita conflito com o modo já escolhido numa thread do pool.
+    std::thread::spawn(move || trash::delete(&target).map_err(|e| e.to_string()))
+        .join()
+        .map_err(|_| "falha ao mover para a Lixeira".to_string())?
 }
 
 /// Formata `content` como o arquivo `path` (gofmt, rustfmt, Prettier ou fixer de
@@ -192,7 +199,7 @@ pub async fn fs_format(project: State<'_, ProjectState>, path: String, content: 
 }
 
 /// Abre o gerenciador de arquivos do sistema com o item selecionado.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn reveal_in_os(project: State<'_, ProjectState>, path: String) -> Result<(), String> {
     let target = project.resolve_inside(&path)?;
     reveal(&target)

@@ -5,6 +5,7 @@ import { createStore } from "../lib/store";
 import { graphLoad, graphifyRun } from "../lib/ipc";
 import { baseName, pathKey } from "../lib/paths";
 import type { GraphData } from "../graph/types";
+import { sessionsStore } from "./sessions";
 import { settingsStore } from "./settings";
 
 export type GraphStatus = "none" | "loading" | "analyzing" | "synced" | "outdated" | "error";
@@ -122,11 +123,16 @@ let running = false;
 let dirtyWhileRunning = false;
 let debounceTimer = 0;
 const AUTO_DEBOUNCE_MS = 4000;
+/** Com sessões rodando, os arquivos mudam o tempo todo: espaça as análises. */
+const BUSY_INTERVAL_MS = 30_000;
+/** Fim da última análise (performance.now()). */
+let lastRunAt = -Infinity;
 
 export function resetForProject() {
   projectSeq++;
   clearTimeout(debounceTimer);
   dirtyWhileRunning = false;
+  lastRunAt = -Infinity;
   setGraph(null, "loading", "Carregando grafo…");
 }
 
@@ -156,6 +162,7 @@ export async function runAnalysis() {
     return;
   }
   const seq = projectSeq;
+  clearTimeout(debounceTimer); // esta análise já cobre a que estava agendada
   running = true;
   dirtyWhileRunning = false;
   graphStore.set({ status: "analyzing", message: "Graphify analisando o projeto…" });
@@ -179,7 +186,10 @@ export async function runAnalysis() {
     if (seq === projectSeq) graphStore.set({ status: "error", message: String(e) });
   } finally {
     running = false;
-    if (seq === projectSeq && dirtyWhileRunning) scheduleUpdate();
+    if (seq === projectSeq) {
+      lastRunAt = performance.now();
+      if (dirtyWhileRunning) scheduleUpdate();
+    }
   }
 }
 
@@ -192,5 +202,7 @@ export function scheduleUpdate() {
   graphStore.set({ status: "outdated", message: "Alterações detectadas no projeto" });
   if (!settingsStore.get().autoGraph) return;
   clearTimeout(debounceTimer);
-  debounceTimer = window.setTimeout(() => void runAnalysis(), AUTO_DEBOUNCE_MS);
+  const busy = sessionsStore.get().sessions.some((s) => s.state === "running");
+  const wait = busy ? lastRunAt + BUSY_INTERVAL_MS - performance.now() : 0;
+  debounceTimer = window.setTimeout(() => void runAnalysis(), Math.max(AUTO_DEBOUNCE_MS, wait));
 }

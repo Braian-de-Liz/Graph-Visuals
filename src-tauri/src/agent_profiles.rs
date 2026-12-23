@@ -507,7 +507,7 @@ fn discover(agent_id: &str, project: Option<&Path>, home: Option<&Path>) -> Vec<
 
 /// Agentes personalizados que `agent_id` encontra no projeto `cwd` e na pasta
 /// do usuário. Lista vazia para CLIs sem esse recurso.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_profiles(agent_id: String, cwd: Option<String>) -> Vec<AgentProfile> {
     let project = cwd.filter(|c| !c.is_empty()).map(PathBuf::from);
     discover(&agent_id, project.as_deref(), home().as_deref())

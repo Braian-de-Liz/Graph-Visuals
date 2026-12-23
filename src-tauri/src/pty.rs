@@ -67,7 +67,7 @@ fn drain_utf8(pending: &mut Vec<u8>, out: &mut String) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pty_spawn(
     state: State<'_, PtyManager>,
     program: String,
@@ -141,6 +141,7 @@ pub fn pty_spawn(
     Ok(id)
 }
 
+// Síncrono de propósito: em paralelo, as teclas poderiam chegar fora de ordem.
 #[tauri::command]
 pub fn pty_write(state: State<'_, PtyManager>, id: u32, data: String) -> Result<(), String> {
     let mut sessions = state.sessions.lock().unwrap();

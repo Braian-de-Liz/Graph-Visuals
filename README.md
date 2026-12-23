@@ -48,7 +48,7 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 - Gerado pelo Graphify e renderizado com three.js (WebGL, shaders próprios), pensado para milhares de nós.
 - Layout orgânico por comunidades: nem esfera, nem disco; grupos bem separados. Vista padrão isométrica.
 - Paleta própria com proporções definidas (dourado para identidade e hubs, vermelho para comunidades especiais, azul para estrutura).
-- Atualização automática com o File Watcher (debounce de 4 s); as posições existentes são preservadas.
+- Atualização automática com o File Watcher (debounce de 4 s; com sessões em execução, no máximo uma análise a cada 30 s); as posições existentes são preservadas.
 - **Atividade dos agentes:** arquivos gravados enquanto há uma sessão rodando no projeto brilham em dourado, e os vizinhos em vermelho, por 45 s.
 
 **Agentes e terminais**

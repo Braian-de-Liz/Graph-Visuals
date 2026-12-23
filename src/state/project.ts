@@ -23,7 +23,7 @@ interface ProjectState {
   name: string;
   index: IndexEntry[];
   indexTruncated: boolean;
-  /** Incrementado a cada alteração no disco: diretórios abertos são relidos. */
+  /** Incrementado quando a lista de arquivos muda: diretórios abertos são relidos. */
   treeToken: number;
   /** Caminhos relativos alterados desde a abertura do projeto. */
   modified: ReadonlySet<string>;
@@ -149,11 +149,15 @@ function handleFsChanged(e: FsChanged) {
     }
     next = set;
   }
-  projectStore.set((s) => ({ treeToken: s.treeToken + 1, modified: next }));
+  // Gravar um arquivo existente não muda a árvore nem o índice de pesquisa.
+  const listing = e.structural || e.rescan;
+  projectStore.set((s) => ({ treeToken: listing ? s.treeToken + 1 : s.treeToken, modified: next }));
   // Brilho no grafo: só enquanto houver sessão em execução neste projeto.
   if (hasRunningSessionIn(root)) recordActivity(changed);
-  clearTimeout(indexTimer);
-  indexTimer = window.setTimeout(refreshIndex, 800);
+  if (listing) {
+    clearTimeout(indexTimer);
+    indexTimer = window.setTimeout(refreshIndex, 800);
+  }
   scheduleUpdate();
 }
 

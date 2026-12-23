@@ -6,6 +6,7 @@
 // - Seleção por projeção em tela na CPU (sem raycast por instância).
 // - Renderização sob demanda: só há quadros enquanto câmera, dados, voo ou
 //   pulsação mudam. O movimento ambiente é opcional.
+// - O brilho de atividade dura dezenas de segundos: sozinho, usa poucos quadros.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GraphData } from "./types";
@@ -142,6 +143,9 @@ void main() {
   gl_FragColor = vec4(uColor, ring * 0.85 + glow);
 }`;
 
+/** Intervalo entre quadros quando só o brilho de atividade está animando (~24 qps). */
+const GLOW_FRAME_MS = 42;
+
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const unitHash = (i: number) => (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296;
 
@@ -169,6 +173,9 @@ export class GraphScene {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private frame = 0;
+  /** Próximo quadro do brilho, quando nada mais está animando. */
+  private glowTimer = 0;
+  private hoverFrame = 0;
   private resizeObserver: ResizeObserver;
 
   private nodes?: THREE.Points;
@@ -247,7 +254,10 @@ export class GraphScene {
     canvas.addEventListener("pointerdown", this.handlePointerDown);
     canvas.addEventListener("pointerup", this.handlePointerUp);
     canvas.addEventListener("pointermove", this.handlePointerMove);
-    canvas.addEventListener("pointerleave", () => this.cb.onHover(null, 0, 0));
+    canvas.addEventListener("pointerleave", () => {
+      this.hoverPending = null;
+      this.cb.onHover(null, 0, 0);
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -257,6 +267,8 @@ export class GraphScene {
   // ---------- ciclo de renderização ----------
 
   private requestRender = () => {
+    clearTimeout(this.glowTimer);
+    this.glowTimer = 0;
     if (!this.frame) this.frame = requestAnimationFrame(this.render);
   };
 
@@ -274,11 +286,13 @@ export class GraphScene {
     }
     if (this.halo.visible && now < this.pulseUntil) keep = true;
     else this.haloMat.uniforms.uPulse.value = 0;
-    // Enquanto houver arquivos em atividade, o brilho pulsa e se apaga.
-    if (now / 1000 - this.lastActivity < ACTIVITY_TTL) keep = true;
-    if (this.hoverPending) this.flushHover();
     this.renderer.render(this.scene, this.camera);
     if (moving || keep || this.ambient) this.requestRender();
+    // Enquanto houver arquivos em atividade, o brilho pulsa e se apaga.
+    else if (!this.frame && now / 1000 - this.lastActivity < ACTIVITY_TTL) {
+      clearTimeout(this.glowTimer);
+      this.glowTimer = window.setTimeout(this.requestRender, GLOW_FRAME_MS);
+    }
   };
 
   private pixelScale(): number {
@@ -739,22 +753,28 @@ export class GraphScene {
 
   private handlePointerMove = (e: PointerEvent) => {
     if (e.buttons !== 0) {
+      this.hoverPending = null;
       this.cb.onHover(null, 0, 0);
       return;
     }
+    // Procurar o nó sob o ponteiro (uma vez por quadro) não exige redesenhar.
     this.hoverPending = { x: e.clientX, y: e.clientY };
-    this.requestRender();
+    if (!this.hoverFrame) this.hoverFrame = requestAnimationFrame(this.flushHover);
   };
 
-  private flushHover() {
-    const { x, y } = this.hoverPending!;
+  private flushHover = () => {
+    this.hoverFrame = 0;
+    if (!this.hoverPending) return;
+    const { x, y } = this.hoverPending;
     this.hoverPending = null;
     const rect = this.container.getBoundingClientRect();
     this.cb.onHover(this.pick(x, y), x - rect.left, y - rect.top);
-  }
+  };
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.hoverFrame);
+    clearTimeout(this.glowTimer);
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.clearGraph();

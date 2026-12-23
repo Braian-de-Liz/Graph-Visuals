@@ -1,8 +1,11 @@
 //! Leitura, gravação e indexação de arquivos do projeto ativo.
 //!
 //! Todo caminho recebido do frontend passa por `ProjectState::resolve_inside`.
+//!
+//! Os comandos usam `command(async)` para não bloquear a thread da janela.
 
 use std::path::Path;
+use std::sync::RwLock;
 use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
@@ -15,6 +18,11 @@ const MAX_TEXT_BYTES: u64 = 5 * 1024 * 1024;
 /// Limite de entradas do índice usado pela pesquisa (Ctrl + P).
 const MAX_INDEX_ENTRIES: usize = 200_000;
 
+/// Os comandos rodam em paralelo: gravar e renomear são exclusivos, para que
+/// ninguém leia um arquivo pela metade e a checagem de conflito por mtime
+/// continue valendo entre duas gravações seguidas.
+pub static FILE_IO: RwLock<()> = RwLock::new(());
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DirEntry {
@@ -23,7 +31,7 @@ pub struct DirEntry {
     is_dir: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_list_dir(project: State<'_, ProjectState>, path: String) -> Result<Vec<DirEntry>, String> {
     let dir = project.resolve_inside(&path)?;
     let mut entries: Vec<DirEntry> = std::fs::read_dir(&dir)
@@ -63,8 +71,9 @@ pub struct TextFile {
     lossy: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_read_text(project: State<'_, ProjectState>, path: String) -> Result<TextFile, String> {
+    let _io = FILE_IO.read().unwrap();
     let file = project.resolve_inside(&path)?;
     let meta = std::fs::metadata(&file).map_err(|e| e.to_string())?;
     if meta.is_dir() {
@@ -93,7 +102,7 @@ const MAX_PDF_BYTES: u64 = 50 * 1024 * 1024;
 const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif", "pdf"];
 
 /// Lê uma imagem ou PDF do projeto e devolve o conteúdo em base64.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_read_bytes(project: State<'_, ProjectState>, path: String) -> Result<String, String> {
     let file = project.resolve_inside(&path)?;
     let ext = file
@@ -129,8 +138,9 @@ fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_stat_mtime(project: State<'_, ProjectState>, path: String) -> Result<u64, String> {
+    let _io = FILE_IO.read().unwrap();
     let file = project.resolve_inside(&path)?;
     mtime_ms(&file)
 }
@@ -140,13 +150,14 @@ pub fn fs_stat_mtime(project: State<'_, ProjectState>, path: String) -> Result<u
 /// Se `expected_mtime` for informado e o arquivo tiver sido alterado no disco
 /// desde então, a gravação é recusada com o erro `"conflict"`; o frontend
 /// decide (com o usuário) se sobrescreve chamando novamente sem `expected_mtime`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_write_text(
     project: State<'_, ProjectState>,
     path: String,
     content: String,
     expected_mtime: Option<u64>,
 ) -> Result<u64, String> {
+    let _io = FILE_IO.write().unwrap();
     let file = project.resolve_inside(&path)?;
     if file.is_dir() {
         return Err("é um diretório".into());
