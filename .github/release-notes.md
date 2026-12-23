@@ -1,5 +1,10 @@
 IDE leve em que o código vira um grafo 3D e os agentes de IA rodam ao lado, nos próprios CLIs.
 
+## Novidades da 0.2.1
+
+- **Pastas com símbolos coloridos** na árvore de arquivos: `src`, `components`, `docs`, `tests`, `.git`, `node_modules` e outras ganham um selo próprio no canto da pasta.
+- **Desempenho:** o grafo redesenha menos, a árvore e o índice só são relidos quando arquivos surgem, somem ou mudam de nome, e operações pesadas saíram da thread da janela para ela não travar.
+
 ## Novidades da 0.2.0
 
 - **Atualização automática:** a partir desta versão, as próximas chegam pela própria IDE. Um botão aparece na barra superior quando há versão nova, e nada é instalado sem você confirmar. Quem está na 0.1.0 precisa instalar esta versão à mão uma única vez.
