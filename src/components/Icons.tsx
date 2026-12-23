@@ -54,7 +54,7 @@ const PATHS: Record<IconName, string> = {
   copy: "M9 9h10v11H9zM5 15V4h10",
 };
 
-export function Icon({ name, size = 16, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
+export function Icon({ name, size = 16, children, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
   return (
     <svg
       width={size}
@@ -69,6 +69,7 @@ export function Icon({ name, size = 16, ...rest }: { name: IconName; size?: numb
       {...rest}
     >
       <path d={PATHS[name]} />
+      {children}
     </svg>
   );
 }

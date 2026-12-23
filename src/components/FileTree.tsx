@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
 import { FileIcon } from "./FileIcon";
+import { FolderIcon } from "./FolderIcon";
 import { openContextMenu } from "./ContextMenu";
 import { fsListDir, type DirEntry } from "../lib/ipc";
 import { baseName, pathKey, toRel } from "../lib/paths";
@@ -173,7 +174,7 @@ function DirChildren({ path, depth, onOpenFile }: { path: string; depth: number;
       {creating && (
         <div className="tree-item editing" style={{ paddingLeft: depth * 14 + 10 }}>
           <span className="tree-chevron" />
-          <Icon name={creating === "newFolder" ? "folder" : "file"} size={14} className="tree-icon" />
+          {creating === "newFolder" ? <FolderIcon name="" open={false} className="tree-icon" /> : <Icon name="file" size={14} className="tree-icon" />}
           <NameInput initial="" placeholder={creating === "newFolder" ? "Nome da pasta" : "Nome do arquivo (aceita a/b.ts)"} />
         </div>
       )}
@@ -285,7 +286,7 @@ function TreeItem({ entry, depth, onOpenFile }: { entry: DirEntry; depth: number
           {entry.isDir && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
         </span>
         {entry.isDir ? (
-          <Icon name={open ? "folderOpen" : "folder"} size={14} className="tree-icon" />
+          <FolderIcon name={entry.name} open={open} className="tree-icon" />
         ) : (
           <FileIcon name={entry.name} size={14} className="tree-icon" />
         )}

@@ -1900,6 +1900,9 @@ body.dragging-file * {
   flex: none;
   color: var(--text-4);
 }
+.tree-icon.folder-icon {
+  margin: 0 -0.5px; /* 15px ocupa o mesmo espaço dos ícones de 14px */
+}
 .tree-icon.lang-icon {
   color: inherit; /* cor de marca vem do fill do svg */
 }
