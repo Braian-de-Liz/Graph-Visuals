@@ -1,7 +1,7 @@
 // Configuração do CodeMirror 6: tema Graph Visuals e carregamento de linguagens
 // sob demanda (cada pacote de linguagem vira um chunk separado).
 import { EditorView } from "@codemirror/view";
-import { HighlightStyle, LanguageSupport, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, LanguageSupport, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import type { Extension } from "@codemirror/state";
 
@@ -79,6 +79,9 @@ const highlight = HighlightStyle.define([
 export const gvHighlight: Extension = syntaxHighlighting(highlight);
 
 export async function languageFor(path: string): Promise<LanguageSupport | null> {
+  if (/(^|[/\\])go\.(mod|work)$/i.test(path)) {
+    return new LanguageSupport((await import("./goMod")).goModLanguage, indentUnit.of("\t"));
+  }
   const ext = path.toLowerCase().split(".").pop() ?? "";
   switch (ext) {
     case "ts":
@@ -94,6 +97,12 @@ export async function languageFor(path: string): Promise<LanguageSupport | null>
       return (await import("@codemirror/lang-javascript")).javascript({ jsx: true });
     case "rs":
       return (await import("@codemirror/lang-rust")).rust();
+    case "go": {
+      const { go } = await import("@codemirror/lang-go");
+      const { language, support } = go();
+      // Go indenta com tab (padrão do gofmt), não com espaços.
+      return new LanguageSupport(language, [support, indentUnit.of("\t")]);
+    }
     case "py":
     case "pyw":
       return (await import("@codemirror/lang-python")).python();

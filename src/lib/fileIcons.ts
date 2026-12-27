@@ -99,7 +99,7 @@ export const ICONS: IconDef[] = [
   { path: siC.path, color: "#A8B9CC", exts: ["c", "h"] },
   { path: siCplusplus.path, color: "#3B9AE1", exts: ["cpp", "cc", "cxx", "hpp", "hh", "hxx"] },
   { path: siZig.path, color: "#F7A41D", exts: ["zig"] },
-  { path: siGo.path, color: "#00ADD8", exts: ["go"] },
+  { path: siGo.path, color: "#00ADD8", exts: ["go"], names: ["go.mod", "go.sum", "go.work", "go.work.sum"] },
   { path: siRuby.path, color: "#E0484A", exts: ["rb", "rake", "gemspec"] },
   { path: siSwift.path, color: "#F05138", exts: ["swift"] },
   { path: siLua.path, color: "#6C8CF0", exts: ["lua"] },

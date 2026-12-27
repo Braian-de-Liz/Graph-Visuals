@@ -3,17 +3,20 @@
 // A resolução usa o índice de arquivos do projeto (sem node_modules).
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { fsStatMtime } from "../lib/ipc";
+import { fsListDir, fsReadText, fsStatMtime } from "../lib/ipc";
 import { dirName, joinRel, toRel } from "../lib/paths";
 import { projectStore } from "../state/project";
 import { openInEditor } from "../state/editor";
 import { toast } from "../state/ui";
+import { goImportAt, isGoFile, resolveGoImport } from "./goImports";
 
 interface ImportRef {
   from: number;
   to: number;
   /** Caminhos relativos ao projeto a testar, em ordem de preferência. */
   candidates: (fileRel: string) => string[];
+  /** Import de Go: aponta para um pacote e é resolvido pelo go.mod, sem `candidates`. */
+  goSpec?: string;
   label: string;
 }
 
@@ -79,7 +82,12 @@ function pythonCandidates(module: string, fileRel: string): string[] {
 }
 
 /** Encontra a referência de importação na posição `pos`, se houver. */
-export function importAt(view: EditorView, pos: number): ImportRef | null {
+export function importAt(view: EditorView, pos: number, path: string | null): ImportRef | null {
+  if (isGoFile(path)) {
+    const go = goImportAt(view.state, pos);
+    return go && { from: go.from, to: go.to, label: go.spec, goSpec: go.spec, candidates: () => [] };
+  }
+
   const line = view.state.doc.lineAt(pos);
   const text = line.text;
   const col = pos - line.from;
@@ -150,11 +158,25 @@ function fileMap(): Map<string, string> {
   return indexCache.files;
 }
 
+function findGoPackage(root: string, spec: string, fileRel: string): Promise<string | null> {
+  const goMods = [...fileMap().values()].filter((f) => /(^|\/)go\.mod$/.test(f));
+  return resolveGoImport(spec, fileRel, goMods, {
+    read: async (rel) => (await fsReadText(joinRel(root, rel))).content,
+    listFiles: async (dir) => (await fsListDir(dir ? joinRel(root, dir) : root)).filter((e) => !e.isDir).map((e) => e.name),
+  });
+}
+
 async function follow(ref: ImportRef, currentPath: string | null) {
   const { root, indexTruncated } = projectStore.get();
   if (!root || !currentPath) return;
   const fileRel = toRel(root, currentPath);
   if (fileRel === null) return;
+  if (ref.goSpec) {
+    const file = await findGoPackage(root, ref.goSpec, fileRel);
+    if (file) openInEditor(joinRel(root, file));
+    else toast(`Não encontrei "${ref.label}" no projeto (biblioteca padrão ou módulo externo?)`);
+    return;
+  }
   const candidates = ref.candidates(fileRel);
   const files = fileMap();
   let found = candidates.map((c) => files.get(c.toLowerCase())).find((x) => x !== undefined) ?? null;
@@ -186,7 +208,7 @@ export function importLinks(currentPath: () => string | null): Extension {
       constructor(readonly view: EditorView) {}
       refresh() {
         const pos = this.ctrl ? this.view.posAtCoords({ x: this.x, y: this.y }) : null;
-        const ref = pos === null ? null : importAt(this.view, pos);
+        const ref = pos === null ? null : importAt(this.view, pos, currentPath());
         const next = ref ? Decoration.set([linkMark.range(ref.from, ref.to)]) : Decoration.none;
         if (next.size || this.decorations.size) {
           this.decorations = next;
@@ -230,7 +252,7 @@ export function importLinks(currentPath: () => string | null): Extension {
       mousedown(e, view) {
         if (e.button !== 0 || !(e.ctrlKey || e.metaKey)) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
-        const ref = pos === null ? null : importAt(view, pos);
+        const ref = pos === null ? null : importAt(view, pos, currentPath());
         if (!ref) return false;
         e.preventDefault();
         void follow(ref, currentPath());
@@ -242,7 +264,7 @@ export function importLinks(currentPath: () => string | null): Extension {
         key: "F12",
         preventDefault: true,
         run: (view) => {
-          const ref = importAt(view, view.state.selection.main.head);
+          const ref = importAt(view, view.state.selection.main.head, currentPath());
           if (!ref) return false;
           void follow(ref, currentPath());
           return true;

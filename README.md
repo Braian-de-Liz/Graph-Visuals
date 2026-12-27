@@ -74,9 +74,9 @@ Agentes de IA editam muitos arquivos rápido, e em uma árvore de diretórios é
 **Edição e navegação**
 - Formatador no editor (`Shift+Alt+F`, ou ao salvar, nas configurações): Go (`gofmt`), Rust (`rustfmt`), TypeScript/JavaScript (Prettier) e PHP (Pint ou PHP-CS-Fixer). Usa as ferramentas já instaladas na máquina ou no projeto; a IDE não embute nenhuma.
 - Prévia de Markdown ao lado do código (`Ctrl+K V`) ou em tela cheia (`Ctrl+Shift+V`).
-- Editor flutuante (CodeMirror 6) com realce para TS/JS, Rust, Python, JSON, CSS, HTML e Markdown; compacto, expandido ou maximizado, sempre ajustado ao espaço entre as laterais.
+- Editor flutuante (CodeMirror 6) com realce para TS/JS, Rust, Go (incluindo `go.mod`), Python, JSON, CSS, HTML e Markdown; compacto, expandido ou maximizado, sempre ajustado ao espaço entre as laterais.
 - **Salvamento automático** (configurável) com detecção de conflito: nunca sobrescreve uma alteração feita por um agente.
-- `Ctrl+clique` / `F12` em um caminho de importação abre o arquivo importado.
+- `Ctrl+clique` / `F12` em um caminho de importação abre o arquivo importado. Em Go, o pacote é localizado pelo `go.mod` (ou em `vendor/`).
 - `Ctrl+P` localiza arquivos, diretórios e símbolos no grafo, com os prefixos do VS Code (`>` comandos, `#` símbolos, `@` símbolos do arquivo, `:` linha).
 - Explorador de arquivos (`Ctrl+L`) com menu de contexto: novo arquivo/pasta, renomear, excluir (para a Lixeira), copiar caminho, revelar no Explorador do Windows e abrir no terminal integrado.
 
