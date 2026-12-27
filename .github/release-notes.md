@@ -1,5 +1,11 @@
 IDE leve em que o código vira um grafo 3D e os agentes de IA rodam ao lado, nos próprios CLIs.
 
+## Novidades da 0.2.2
+
+- **Suporte a Go no editor:** realce de sintaxe para `.go`, `go.mod` e `go.work`, sugestões de código básicas e indentação com tab, como no `gofmt`.
+- **Navegação pelos imports de Go:** `Ctrl+clique` ou `F12` em um import abre o pacote dentro do projeto, localizado pelo `go.mod` (inclusive com vários módulos) ou em `vendor/`.
+- **Ícone do Go** também em `go.mod`, `go.sum` e `go.work`.
+
 ## Novidades da 0.2.1
 
 - **Pastas com símbolos coloridos** na árvore de arquivos: `src`, `components`, `docs`, `tests`, `.git`, `node_modules` e outras ganham um selo próprio no canto da pasta.
